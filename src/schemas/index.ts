@@ -1,0 +1,125 @@
+import { z } from 'zod';
+
+export const loginSchema = z.object({
+  email: z.string().email('Please enter a valid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
+export const signupSchema = z
+  .object({
+    firstName: z.string().min(2, 'First name is required'),
+    lastName: z.string().min(2, 'Last name is required'),
+    email: z.string().email('Please enter a valid email address'),
+    phone: z.string().optional(),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .regex(/[A-Z]/, 'Must contain an uppercase letter')
+      .regex(/[0-9]/, 'Must contain a number'),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email('Please enter a valid email address'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string(),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export const addressSchema = z.object({
+  label: z.string().min(1, 'Label is required'),
+  line1: z.string().min(3, 'Address is required'),
+  line2: z.string().optional(),
+  city: z.string().min(2, 'City is required'),
+  postcode: z.string().min(3, 'Postcode is required'),
+  isDefault: z.boolean().default(false),
+});
+
+export const cartItemSchema = z.object({
+  menuItemId: z.string(),
+  quantity: z.number().int().min(1).max(99),
+  sizeId: z.string().optional(),
+  addonIds: z.array(z.string()).default([]),
+  notes: z.string().max(200).optional(),
+});
+
+export const checkoutSchema = z.object({
+  type: z.enum(['dine-in', 'takeaway', 'delivery']),
+  customerName: z.string().min(2),
+  customerEmail: z.string().email(),
+  customerPhone: z.string().min(7),
+  items: z.array(cartItemSchema).min(1),
+  tableNumber: z.string().optional(),
+  addressId: z.string().optional(),
+  deliveryAddress: addressSchema.optional(),
+  notes: z.string().max(500).optional(),
+  couponCode: z.string().optional(),
+  paymentMethod: z.enum(['card', 'cash', 'cod', 'wallet']),
+  stripePaymentIntentId: z.string().optional(),
+});
+
+export const orderStatusSchema = z.object({
+  status: z.enum([
+    'pending',
+    'confirmed',
+    'preparing',
+    'ready',
+    'out-for-delivery',
+    'delivered',
+    'completed',
+    'cancelled',
+  ]),
+  note: z.string().optional(),
+});
+
+export const menuItemSchema = z.object({
+  categoryId: z.string(),
+  subcategoryId: z.string().optional(),
+  name: z.string().min(2),
+  description: z.string().min(10),
+  image: z.string().url(),
+  basePrice: z.number().int().min(0),
+  isAvailable: z.boolean(),
+  isPopular: z.boolean(),
+  isFeatured: z.boolean(),
+  prepTimeMinutes: z.number().int().min(1),
+  tags: z.array(z.string()),
+  discountPercent: z.number().min(0).max(100).optional(),
+});
+
+export const ingredientSchema = z.object({
+  name: z.string().min(2),
+  unit: z.string().min(1),
+  quantity: z.number().min(0),
+  minStock: z.number().min(0),
+  expiryDate: z.string().optional(),
+  supplier: z.string().optional(),
+});
+
+export const couponSchema = z.object({
+  code: z.string().min(3).max(20),
+  description: z.string().min(5),
+  discountType: z.enum(['percentage', 'fixed']),
+  discountValue: z.number().min(1),
+  minOrderAmount: z.number().min(0),
+  maxUses: z.number().int().min(1),
+  isActive: z.boolean(),
+  expiresAt: z.string().optional(),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+export type SignupInput = z.infer<typeof signupSchema>;
+export type CheckoutInput = z.infer<typeof checkoutSchema>;
+export type AddressInput = z.infer<typeof addressSchema>;

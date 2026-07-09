@@ -1,2 +1,0 @@
-# rom-system
-The proposed project is both web-based and mobile application system, Restaurant Order Management System (OMS), also known as a Point of Sale (POS) system, designed to streamline restaurant operations. The system will act as a centralized platform to manage dine-in, takeaway, and delivery orders efficiently. It will provide real-time order tracking, menu management, payment processing, and kitchen coordination

@@ -17,14 +17,12 @@ import { useAuth } from '@/contexts/auth-context';
 import { useCartStore } from '@/stores/cart-store';
 import { siteConfig } from '@/lib/config';
 import { cn } from '@/lib/utils';
-
 const navLinks = [
   { href: '/', label: 'Home' },
   { href: '/menu', label: 'Menu' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
 ];
-
 export default function MarketingNavbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);

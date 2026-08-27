@@ -1,28 +1,32 @@
 import { NextResponse } from 'next/server';
 import { getCoupons, createCoupon } from '@/services/order-service';
+import { getRequestAuth } from '@/lib/api/auth';
+import { can } from '@/lib/rbac/permissions';
 import { couponSchema } from '@/schemas';
-import { getSession } from '@/lib/auth';
 
 export async function GET() {
-  const session = await getSession();
-  if (!session || !['manager', 'admin'].includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  try {
+    const coupons = await getCoupons();
+    return NextResponse.json({ coupons });
+  } catch (e) {
+    return NextResponse.json({ coupons: [], error: e instanceof Error ? e.message : 'Failed' });
   }
-  return NextResponse.json({ coupons: getCoupons() });
 }
 
 export async function POST(request: Request) {
-  const session = await getSession();
-  if (!session || !['manager', 'admin'].includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!can(user?.role, 'coupons:manage')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const body = await request.json();
+    const parsed = couponSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+    }
+    const coupon = await createCoupon({ ...parsed.data, usedCount: 0 } as never);
+    return NextResponse.json({ coupon }, { status: 201 });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  const body = await request.json();
-  const parsed = couponSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Validation failed' }, { status: 400 });
-  }
-
-  const coupon = createCoupon(parsed.data);
-  return NextResponse.json({ coupon }, { status: 201 });
 }

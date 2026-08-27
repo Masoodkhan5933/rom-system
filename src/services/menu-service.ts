@@ -1,0 +1,124 @@
+import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
+import { mapCategory, mapMenuItem } from '@/lib/mappers';
+import type { MenuCategory, MenuItem } from '@/types';
+
+async function db(admin = false) {
+  return admin ? createAdminClient() : await createClient();
+}
+
+export async function getCategories(): Promise<MenuCategory[]> {
+  const supabase = await db(true);
+  const { data, error } = await supabase
+    .from('categories')
+    .select('*')
+    .order('sort_order', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapCategory);
+}
+
+export async function getMenuItems(filters?: {
+  categoryId?: string;
+  search?: string;
+  popular?: boolean;
+  featured?: boolean;
+  availableOnly?: boolean;
+}): Promise<MenuItem[]> {
+  const supabase = await db(true);
+  let query = supabase.from('menu_items').select('*').order('name');
+
+  if (filters?.availableOnly !== false) {
+    query = query.eq('is_available', true);
+  }
+  if (filters?.categoryId) query = query.eq('category_id', filters.categoryId);
+  if (filters?.popular) query = query.eq('is_popular', true);
+  if (filters?.featured) query = query.eq('is_featured', true);
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+
+  let items = (data ?? []).map(mapMenuItem);
+  if (filters?.search) {
+    const q = filters.search.toLowerCase();
+    items = items.filter(
+      (i) =>
+        i.name.toLowerCase().includes(q) ||
+        i.description.toLowerCase().includes(q) ||
+        i.tags.some((t) => t.toLowerCase().includes(q)),
+    );
+  }
+  return items;
+}
+
+export async function getAllMenuItems(): Promise<MenuItem[]> {
+  return getMenuItems({ availableOnly: false });
+}
+
+export async function getMenuItemById(id: string): Promise<MenuItem | null> {
+  const supabase = await db(true);
+  const { data, error } = await supabase.from('menu_items').select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapMenuItem(data) : null;
+}
+
+export async function createMenuItem(
+  input: Omit<MenuItem, 'id'> & { id?: string },
+): Promise<MenuItem> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('menu_items')
+    .insert({
+      category_id: input.categoryId,
+      subcategory_id: input.subcategoryId ?? null,
+      name: input.name,
+      description: input.description,
+      image: input.image,
+      base_price: input.basePrice,
+      sizes: input.sizes ?? [],
+      addons: input.addons ?? [],
+      is_available: input.isAvailable,
+      is_popular: input.isPopular,
+      is_featured: input.isFeatured,
+      prep_time_minutes: input.prepTimeMinutes,
+      tags: input.tags ?? [],
+      discount_percent: input.discountPercent ?? null,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapMenuItem(data);
+}
+
+export async function updateMenuItem(id: string, patch: Partial<MenuItem>): Promise<MenuItem> {
+  const supabase = createAdminClient();
+  const payload: Record<string, unknown> = {};
+  if (patch.categoryId !== undefined) payload.category_id = patch.categoryId;
+  if (patch.subcategoryId !== undefined) payload.subcategory_id = patch.subcategoryId;
+  if (patch.name !== undefined) payload.name = patch.name;
+  if (patch.description !== undefined) payload.description = patch.description;
+  if (patch.image !== undefined) payload.image = patch.image;
+  if (patch.basePrice !== undefined) payload.base_price = patch.basePrice;
+  if (patch.sizes !== undefined) payload.sizes = patch.sizes;
+  if (patch.addons !== undefined) payload.addons = patch.addons;
+  if (patch.isAvailable !== undefined) payload.is_available = patch.isAvailable;
+  if (patch.isPopular !== undefined) payload.is_popular = patch.isPopular;
+  if (patch.isFeatured !== undefined) payload.is_featured = patch.isFeatured;
+  if (patch.prepTimeMinutes !== undefined) payload.prep_time_minutes = patch.prepTimeMinutes;
+  if (patch.tags !== undefined) payload.tags = patch.tags;
+  if (patch.discountPercent !== undefined) payload.discount_percent = patch.discountPercent;
+
+  const { data, error } = await supabase
+    .from('menu_items')
+    .update(payload)
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapMenuItem(data);
+}
+
+export async function deleteMenuItem(id: string): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase.from('menu_items').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}

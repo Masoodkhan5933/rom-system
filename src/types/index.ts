@@ -1,4 +1,10 @@
-export type UserRole = 'customer' | 'waiter' | 'kitchen' | 'manager' | 'admin';
+export type UserRole =
+  | 'superadmin'
+  | 'admin'
+  | 'manager'
+  | 'waiter'
+  | 'kitchen'
+  | 'customer';
 
 export type OrderType = 'dine-in' | 'takeaway' | 'delivery';
 
@@ -13,22 +19,18 @@ export type OrderStatus =
   | 'cancelled';
 
 export type PaymentMethod = 'card' | 'cash' | 'cod' | 'wallet';
-
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+export type TableStatus = 'available' | 'occupied' | 'reserved' | 'cleaning';
 
-export interface User {
+export interface SessionUser {
   id: string;
   email: string;
-  passwordHash: string;
   firstName: string;
   lastName: string;
-  phone?: string;
   role: UserRole;
   emailVerified: boolean;
-  walletBalance: number;
-  favoriteItemIds: string[];
-  createdAt: string;
-  updatedAt: string;
+  phone?: string;
+  walletBalance?: number;
 }
 
 export interface Address {
@@ -159,13 +161,28 @@ export interface Coupon {
   expiresAt?: string;
 }
 
-export interface SessionUser {
+export interface RestaurantTable {
   id: string;
+  number: number;
+  seats: number;
+  status: TableStatus;
+  currentOrderId?: string;
+  updatedAt: string;
+}
+
+export interface RestaurantSettings {
+  name: string;
+  tagline: string;
   email: string;
-  firstName: string;
-  lastName: string;
-  role: UserRole;
-  emailVerified: boolean;
+  supportEmail: string;
+  phone: string;
+  address: string;
+  currency: string;
+  currencySymbol: string;
+  taxRate: number;
+  deliveryFee: number;
+  freeDeliveryThreshold: number;
+  openingHours: string;
 }
 
 export interface AnalyticsSummary {
@@ -180,12 +197,14 @@ export interface AnalyticsSummary {
   customerRetention: { month: string; returning: number; new: number }[];
 }
 
-export interface Database {
-  users: User[];
-  addresses: Address[];
-  categories: MenuCategory[];
-  menuItems: MenuItem[];
-  orders: Order[];
-  ingredients: Ingredient[];
-  coupons: Coupon[];
+export interface ProfileUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  role: UserRole;
+  walletBalance: number;
+  createdAt: string;
+  updatedAt: string;
 }

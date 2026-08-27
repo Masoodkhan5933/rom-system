@@ -1,21 +1,12 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
-import { verifyUserEmail } from '@/services/auth-service';
+import { createClient } from '@/lib/supabase/server';
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const token = searchParams.get('token');
-  const session = await getSession();
-
-  if (token && session && token === session.id) {
-    verifyUserEmail(session.id);
-    return NextResponse.redirect(new URL('/dashboard?verified=true', request.url));
-  }
-
-  if (session) {
-    verifyUserEmail(session.id);
-    return NextResponse.json({ verified: true });
-  }
-
-  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+export async function POST() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // Supabase handles email confirmation via link; this endpoint acknowledges session.
+  return NextResponse.json({ verified: Boolean(user.email_confirmed_at) });
 }

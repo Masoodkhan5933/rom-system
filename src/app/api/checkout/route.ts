@@ -1,29 +1,30 @@
 import { NextResponse } from 'next/server';
 import { getStripe } from '@/lib/stripe';
+import { getRequestAuth } from '@/lib/api/auth';
 
 export async function POST(request: Request) {
   try {
+    const { user } = await getRequestAuth(request);
     const body = await request.json();
     const amount = Number(body.amount);
-    const currency = (body.currency as string) ?? 'usd';
-    const metadata = (body.metadata as Record<string, string>) ?? {};
-
     if (!amount || amount < 50) {
       return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
     }
-
     const stripe = getStripe();
-    const paymentIntent = await stripe.paymentIntents.create({
+    if (!stripe) {
+      return NextResponse.json({ error: 'Stripe is not configured' }, { status: 503 });
+    }
+    const intent = await stripe.paymentIntents.create({
       amount,
-      currency,
-      metadata,
+      currency: 'usd',
       automatic_payment_methods: { enabled: true },
+      metadata: { userId: user?.id ?? 'guest' },
     });
-
-    return NextResponse.json({ clientSecret: paymentIntent.client_secret });
-  } catch (error) {
-    console.error('Checkout error:', error);
-    const message = error instanceof Error ? error.message : 'Payment setup failed';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({
+      clientSecret: intent.client_secret,
+      paymentIntentId: intent.id,
+    });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
 }

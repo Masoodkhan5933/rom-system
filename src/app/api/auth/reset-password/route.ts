@@ -1,26 +1,14 @@
 import { NextResponse } from 'next/server';
-import { resetPasswordSchema } from '@/schemas';
-import { updateUserPassword } from '@/services/auth-service';
-import { getResetToken, deleteResetToken } from '../forgot-password/route';
+import { createClient } from '@/lib/supabase/server';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const parsed = resetPasswordSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
-    }
-
-    const entry = getResetToken(parsed.data.token);
-    if (!entry) {
-      return NextResponse.json({ error: 'Invalid or expired reset link' }, { status: 400 });
-    }
-
-    await updateUserPassword(entry.userId, parsed.data.password);
-    deleteResetToken(parsed.data.token);
-
-    return NextResponse.json({ message: 'Password updated successfully' });
-  } catch {
-    return NextResponse.json({ error: 'Reset failed' }, { status: 500 });
+    const supabase = await createClient();
+    const { error } = await supabase.auth.updateUser({ password: body.password });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ message: 'Password updated' });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
 }

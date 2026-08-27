@@ -1,32 +1,35 @@
 import { NextResponse } from 'next/server';
 import { updateIngredient, deleteIngredient } from '@/services/order-service';
-import { getSession } from '@/lib/auth';
+import { getRequestAuth } from '@/lib/api/auth';
+import { can } from '@/lib/rbac/permissions';
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const session = await getSession();
-  if (!session || !['manager', 'admin'].includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function PATCH(request: Request, ctx: Ctx) {
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!can(user?.role, 'inventory:manage')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const { id } = await ctx.params;
+    const body = await request.json();
+    const ingredient = await updateIngredient(id, body);
+    return NextResponse.json({ ingredient });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  const { id } = await params;
-  const body = await request.json();
-  const ingredient = updateIngredient(id, body);
-  return NextResponse.json({ ingredient });
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const session = await getSession();
-  if (!session || !['manager', 'admin'].includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+export async function DELETE(request: Request, ctx: Ctx) {
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!can(user?.role, 'inventory:manage')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const { id } = await ctx.params;
+    await deleteIngredient(id);
+    return NextResponse.json({ success: true });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  const { id } = await params;
-  deleteIngredient(id);
-  return NextResponse.json({ success: true });
 }

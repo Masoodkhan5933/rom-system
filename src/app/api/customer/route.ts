@@ -1,75 +1,88 @@
 import { NextResponse } from 'next/server';
-import { validateCoupon } from '@/services/order-service';
-import { getSession } from '@/lib/auth';
 import {
-  getAddresses,
+  getUserAddresses,
   createAddress,
   deleteAddress,
+  getFavoriteIds,
   toggleFavorite,
+  validateCoupon,
 } from '@/services/order-service';
-import { updateUserProfile } from '@/services/auth-service';
+import { updateProfile } from '@/services/user-service';
+import { getRequestAuth } from '@/lib/api/auth';
 import { addressSchema } from '@/schemas';
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const action = searchParams.get('action');
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  if (action === 'addresses') {
-    return NextResponse.json({ addresses: getAddresses(session.id) });
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { searchParams } = new URL(request.url);
+    const action = searchParams.get('action');
+    if (action === 'addresses') {
+      return NextResponse.json({ addresses: await getUserAddresses(user.id) });
+    }
+    if (action === 'favorites') {
+      return NextResponse.json({ favoriteIds: await getFavoriteIds(user.id) });
+    }
+    return NextResponse.json({ user });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  if (action === 'favorites') {
-    const { getUserById } = await import('@/services/auth-service');
-    const user = getUserById(session.id);
-    return NextResponse.json({ favoriteItemIds: user?.favoriteItemIds ?? [] });
-  }
-
-  return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const { action } = body;
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const body = await request.json();
 
-  if (action === 'validate-coupon') {
-    const coupon = validateCoupon(body.code, body.subtotal);
-    if (!coupon) return NextResponse.json({ error: 'Invalid coupon' }, { status: 400 });
-    return NextResponse.json({ coupon });
+    if (body.action === 'validate-coupon') {
+      const coupon = await validateCoupon(body.code, body.subtotal ?? 0);
+      return NextResponse.json({ valid: Boolean(coupon), coupon });
+    }
+    if (body.action === 'favorite') {
+      const favoriteIds = await toggleFavorite(user.id, body.menuItemId);
+      return NextResponse.json({ favoriteIds });
+    }
+    if (body.action === 'address' || body.label) {
+      const parsed = addressSchema.safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+      }
+      const address = await createAddress(user.id, parsed.data);
+      return NextResponse.json({ address }, { status: 201 });
+    }
+    return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
+}
 
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  if (action === 'add-address') {
-    const parsed = addressSchema.safeParse(body.data);
-    if (!parsed.success) return NextResponse.json({ error: 'Invalid address' }, { status: 400 });
-    const address = createAddress(session.id, parsed.data);
-    return NextResponse.json({ address });
+export async function PATCH(request: Request) {
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const body = await request.json();
+    await updateProfile(user.id, {
+      firstName: body.firstName,
+      lastName: body.lastName,
+      phone: body.phone,
+    });
+    return NextResponse.json({ success: true });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  if (action === 'toggle-favorite') {
-    const favorites = toggleFavorite(session.id, body.itemId);
-    return NextResponse.json({ favoriteItemIds: favorites });
-  }
-
-  if (action === 'update-profile') {
-    const user = updateUserProfile(session.id, body.data);
-    return NextResponse.json({ user: { id: user.id, firstName: user.firstName, lastName: user.lastName, phone: user.phone } });
-  }
-
-  return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 }
 
 export async function DELETE(request: Request) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const { searchParams } = new URL(request.url);
-  const addressId = searchParams.get('addressId');
-  if (!addressId) return NextResponse.json({ error: 'Missing addressId' }, { status: 400 });
-
-  deleteAddress(addressId, session.id);
-  return NextResponse.json({ success: true });
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { searchParams } = new URL(request.url);
+    const addressId = searchParams.get('addressId');
+    if (!addressId) return NextResponse.json({ error: 'addressId required' }, { status: 400 });
+    await deleteAddress(user.id, addressId);
+    return NextResponse.json({ success: true });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
+  }
 }

@@ -9,8 +9,8 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { useUIStore } from '@/stores/ui-store';
-import { formatPrice } from '@/lib/config';
 import { cn } from '@/lib/utils';
+import { createClient, hasSupabaseConfig } from '@/lib/supabase/client';
 import type { Order, OrderStatus } from '@/types';
 import { Flame, Volume2, VolumeX } from 'lucide-react';
 import { toast } from 'sonner';
@@ -28,26 +28,52 @@ export default function KitchenDashboard() {
   const prevCountRef = useRef(0);
 
   const load = useCallback(() => {
-    fetch('/api/orders?status=confirmed,preparing,ready')
+    fetch('/api/orders?status=confirmed,preparing,ready,completed')
       .then((r) => r.json())
       .then((data) => {
-        const newOrders = data.orders ?? [];
-        if (soundEnabled && newOrders.length > prevCountRef.current) {
+        const newOrders = (data.orders ?? []).filter((o: Order) =>
+          ['confirmed', 'preparing', 'ready', 'completed'].includes(o.status),
+        );
+        const active = newOrders.filter((o: Order) => o.status !== 'completed');
+        if (soundEnabled && active.length > prevCountRef.current) {
           try {
             const audio = new Audio('/notification.mp3');
             audio.play().catch(() => {});
-          } catch { /* silent */ }
-          toast.info('New order received!');
+          } catch {
+            /* silent */
+          }
+          toast.info('Kitchen board updated');
         }
-        prevCountRef.current = newOrders.length;
+        prevCountRef.current = active.length;
         setOrders(newOrders);
       });
   }, [soundEnabled]);
 
   useEffect(() => {
     load();
-    const interval = setInterval(load, 5000);
-    return () => clearInterval(interval);
+    const hasConfig = hasSupabaseConfig();
+    const channel = hasConfig
+      ? createClient()
+          .channel('kitchen-orders')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'orders' },
+            () => load(),
+          )
+          .subscribe()
+      : null;
+
+    const interval = setInterval(load, 15000);
+    return () => {
+      clearInterval(interval);
+      if (channel && hasConfig) {
+        try {
+          createClient().removeChannel(channel);
+        } catch {
+          /* ignore */
+        }
+      }
+    };
   }, [load]);
 
   const updateStatus = async (orderId: string, status: OrderStatus) => {
@@ -66,7 +92,7 @@ export default function KitchenDashboard() {
 
   return (
     <DashboardLayout role="kitchen">
-      <PageHeader title="Kitchen Display" description="Real-time order queue">
+      <PageHeader title="Kitchen Display" description="Live order queue via Supabase Realtime">
         <div className="flex items-center gap-3">
           {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           <Switch checked={soundEnabled} onCheckedChange={setSoundEnabled} />
@@ -76,7 +102,7 @@ export default function KitchenDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-4">
         {columns.map((col) => {
-          const colOrders = orders.filter((o) => o.status === col.status);
+          const colOrders = orders.filter((o) => o.status === col.status).slice(0, col.status === 'completed' ? 8 : 50);
           return (
             <div key={col.status}>
               <div className={cn('mb-3 flex items-center gap-2 border-b-2 pb-2', col.color)}>
@@ -86,28 +112,60 @@ export default function KitchenDashboard() {
               </div>
               <div className="space-y-3">
                 {colOrders.map((order) => (
-                  <Card key={order.id} className={cn('border-white/10 bg-card/80', order.priority === 'high' && 'ring-2 ring-red-500')}>
+                  <Card
+                    key={order.id}
+                    className={cn(
+                      'border-white/10 bg-card/80',
+                      order.priority === 'high' && 'ring-2 ring-red-500',
+                    )}
+                  >
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-lg font-bold">{order.orderNumber}</span>
                         <Badge variant="outline">{getElapsed(order.createdAt)}</Badge>
                       </div>
-                      <p className="text-xs capitalize text-muted-foreground">{order.type}{order.tableNumber ? ` · T${order.tableNumber}` : ''}</p>
+                      <p className="text-xs capitalize text-muted-foreground">
+                        {order.type}
+                        {order.tableNumber ? ` · T${order.tableNumber}` : ''}
+                      </p>
                       <div className="mt-3 space-y-1">
                         {order.items.map((item) => (
-                          <p key={item.id} className="text-sm font-medium">{item.quantity}x {item.name}</p>
+                          <p key={item.id} className="text-sm font-medium">
+                            {item.quantity}x {item.name}
+                          </p>
                         ))}
                       </div>
-                      {order.notes && <p className="mt-2 text-xs text-amber-600">Note: {order.notes}</p>}
+                      {order.notes && (
+                        <p className="mt-2 text-xs text-amber-600">Note: {order.notes}</p>
+                      )}
                       <div className="mt-3 flex gap-2">
                         {col.status === 'confirmed' && (
-                          <Button size="sm" className="flex-1" onClick={() => updateStatus(order.id, 'preparing')}>Start</Button>
+                          <Button
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => updateStatus(order.id, 'preparing')}
+                          >
+                            Start
+                          </Button>
                         )}
                         {col.status === 'preparing' && (
-                          <Button size="sm" className="flex-1 bg-emerald-600" onClick={() => updateStatus(order.id, 'ready')}>Ready</Button>
+                          <Button
+                            size="sm"
+                            className="flex-1 bg-emerald-600"
+                            onClick={() => updateStatus(order.id, 'ready')}
+                          >
+                            Ready
+                          </Button>
                         )}
                         {col.status === 'ready' && (
-                          <Button size="sm" variant="outline" className="flex-1" onClick={() => updateStatus(order.id, 'completed')}>Done</Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() => updateStatus(order.id, 'completed')}
+                          >
+                            Done
+                          </Button>
                         )}
                       </div>
                     </CardContent>

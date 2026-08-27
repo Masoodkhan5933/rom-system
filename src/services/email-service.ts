@@ -1,6 +1,6 @@
 import { Resend } from 'resend';
 import { siteConfig } from '@/lib/config';
-import type { Order, User } from '@/types';
+import type { Order, SessionUser } from '@/types';
 
 function getResend() {
   const key = process.env.RESEND_API_KEY;
@@ -10,7 +10,7 @@ function getResend() {
 
 const from = `${siteConfig.name} <${siteConfig.email}>`;
 
-export async function sendWelcomeEmail(user: User) {
+export async function sendWelcomeEmail(user: SessionUser) {
   const resend = getResend();
   if (!resend) return;
   await resend.emails.send({

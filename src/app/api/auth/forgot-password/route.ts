@@ -1,43 +1,17 @@
-import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
-import { forgotPasswordSchema } from '@/schemas';
-import { getUserByEmail } from '@/services/auth-service';
-import { sendPasswordResetEmail } from '@/services/email-service';
-
-const resetTokens = new Map<string, { userId: string; expires: number }>();
+import { createClient } from '@/lib/supabase/server';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const parsed = forgotPasswordSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid email' }, { status: 400 });
-    }
-
-    const user = getUserByEmail(parsed.data.email);
-    if (user) {
-      const token = randomUUID();
-      resetTokens.set(token, { userId: user.id, expires: Date.now() + 3600000 });
-      await sendPasswordResetEmail(user.email, token);
-    }
-
-    return NextResponse.json({
-      message: 'If an account exists, a reset link has been sent.',
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
+    const supabase = await createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(body.email, {
+      redirectTo: `${origin}/reset-password`,
     });
-  } catch {
-    return NextResponse.json({ error: 'Request failed' }, { status: 500 });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ message: 'If an account exists, a reset link has been sent' });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-}
-
-export function getResetToken(token: string) {
-  const entry = resetTokens.get(token);
-  if (!entry || entry.expires < Date.now()) {
-    resetTokens.delete(token);
-    return null;
-  }
-  return entry;
-}
-
-export function deleteResetToken(token: string) {
-  resetTokens.delete(token);
 }

@@ -14,8 +14,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { formatPrice, siteConfig } from '@/lib/config';
-import type { OrderType, PaymentMethod } from '@/types';
+import { formatPrice } from '@/lib/config';
+import type { Address, OrderType, PaymentMethod } from '@/types';
 import { cn } from '@/lib/utils';
 import { Utensils, ShoppingBag, Truck, CreditCard, Banknote, Wallet } from 'lucide-react';
 
@@ -45,6 +45,8 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [estimatedTotal, setEstimatedTotal] = useState(0);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addressId, setAddressId] = useState('');
 
   useEffect(() => {
     if (items.length === 0) router.push('/cart');
@@ -54,10 +56,38 @@ export default function CheckoutPage() {
     if (user) {
       setName(`${user.firstName} ${user.lastName}`);
       setEmail(user.email);
+      fetch('/api/customer?action=addresses')
+        .then((r) => r.json())
+        .then((d) => {
+          const list = d.addresses ?? [];
+          setAddresses(list);
+          const def = list.find((a: Address) => a.isDefault) ?? list[0];
+          if (def) setAddressId(def.id);
+        });
     }
   }, [user]);
 
+  useEffect(() => {
+    fetch('/api/v1/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'quote',
+        items,
+        type: orderType,
+        couponCode,
+      }),
+    })
+      .then((r) => r.json())
+      .then((json) => setEstimatedTotal(json.data?.total ?? 0))
+      .catch(() => setEstimatedTotal(0));
+  }, [items, orderType, couponCode]);
+
   const placeOrder = async (stripePaymentIntentId?: string) => {
+    if (orderType === 'delivery' && !addressId) {
+      toast.error('Select a delivery address');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch('/api/orders', {
@@ -70,6 +100,7 @@ export default function CheckoutPage() {
           customerPhone: phone,
           items,
           tableNumber: orderType === 'dine-in' ? tableNumber : undefined,
+          addressId: orderType === 'delivery' ? addressId : undefined,
           notes,
           couponCode,
           paymentMethod,
@@ -120,6 +151,33 @@ export default function CheckoutPage() {
                   <Label>Table Number</Label>
                   <Input value={tableNumber} onChange={(e) => setTableNumber(e.target.value)} placeholder="e.g. 5" className="mt-1" />
                 </div>
+              )}
+              {orderType === 'delivery' && (
+                <div className="mt-4">
+                  <Label>Delivery address</Label>
+                  {addresses.length ? (
+                    <select
+                      className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      value={addressId}
+                      onChange={(e) => setAddressId(e.target.value)}
+                    >
+                      {addresses.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.label}: {a.line1}, {a.city}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      No saved addresses. Add one in your dashboard first.
+                    </p>
+                  )}
+                </div>
+              )}
+              {estimatedTotal > 0 && (
+                <p className="mt-4 text-sm font-medium">
+                  Estimated total: {formatPrice(estimatedTotal)}
+                </p>
               )}
             </CardContent>
           </Card>

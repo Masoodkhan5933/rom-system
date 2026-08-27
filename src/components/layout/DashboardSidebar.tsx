@@ -64,6 +64,17 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
     { href: '/admin/settings', label: 'Settings', icon: Settings },
   ],
+  superadmin: [
+    { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+    { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
+    { href: '/admin/users', label: 'Users', icon: Users },
+    { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
+    { href: '/admin/inventory', label: 'Inventory', icon: Package },
+    { href: '/admin/coupons', label: 'Coupons', icon: Ticket },
+    { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+    { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
+    { href: '/admin/settings', label: 'Settings', icon: Settings },
+  ],
 };
 
 export function DashboardSidebar({ role }: { role: UserRole }) {

@@ -1,45 +1,63 @@
 import { NextResponse } from 'next/server';
-import { signupSchema } from '@/schemas';
-import { createUser } from '@/services/auth-service';
-import { createSessionToken, setSessionCookie } from '@/lib/auth';
-import { sendWelcomeEmail } from '@/services/email-service';
+import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { mapProfile } from '@/lib/mappers';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const parsed = signupSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Validation failed', details: parsed.error.flatten() },
-        { status: 400 },
-      );
+    const supabase = await createClient();
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
+    const { data, error } = await supabase.auth.signUp({
+      email: body.email,
+      password: body.password,
+      options: {
+        emailRedirectTo: `${origin}/verify-email`,
+        data: {
+          first_name: body.firstName,
+          last_name: body.lastName,
+          phone: body.phone,
+          role: 'customer',
+        },
+      },
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (!data.user) return NextResponse.json({ error: 'Signup failed' }, { status: 500 });
+
+    try {
+      const admin = createAdminClient();
+      await admin
+        .from('profiles')
+        .update({
+          first_name: body.firstName,
+          last_name: body.lastName,
+          phone: body.phone ?? null,
+          role: 'customer',
+        })
+        .eq('id', data.user.id);
+    } catch {
+      /* ignore */
     }
 
-    const user = await createUser({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      firstName: parsed.data.firstName,
-      lastName: parsed.data.lastName,
-      phone: parsed.data.phone,
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    return NextResponse.json({
+      user: profile
+        ? mapProfile(profile, Boolean(data.user.email_confirmed_at))
+        : {
+            id: data.user.id,
+            email: body.email,
+            firstName: body.firstName,
+            lastName: body.lastName,
+            role: 'customer',
+            emailVerified: false,
+          },
     });
-
-    await sendWelcomeEmail(user);
-
-    const sessionUser = {
-      id: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      role: user.role,
-      emailVerified: user.emailVerified,
-    };
-
-    const token = await createSessionToken(sessionUser);
-    await setSessionCookie(token);
-
-    return NextResponse.json({ user: sessionUser, redirect: '/dashboard' });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Signup failed';
-    return NextResponse.json({ error: message }, { status: 400 });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
 }

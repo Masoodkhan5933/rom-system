@@ -1,51 +1,34 @@
 import { NextResponse } from 'next/server';
 import { getStripe } from '@/lib/stripe';
-import { getOrderById } from '@/services/order-service';
-import { getDatabase, saveDatabase } from '@/services/data-store';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export async function POST(request: Request) {
-  const body = await request.text();
+  const stripe = getStripe();
+  if (!stripe) return NextResponse.json({ received: true });
+
   const sig = request.headers.get('stripe-signature');
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!sig || !secret) return NextResponse.json({ error: 'Misconfigured' }, { status: 400 });
 
-  if (!sig || !webhookSecret) {
-    return NextResponse.json({ error: 'Webhook not configured' }, { status: 400 });
-  }
-
+  const raw = await request.text();
+  let event;
   try {
-    const stripe = getStripe();
-    const event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
-
-    if (event.type === 'payment_intent.succeeded') {
-      const pi = event.data.object;
-      const orderId = pi.metadata?.orderId;
-      if (orderId) {
-        const db = getDatabase();
-        const order = db.orders.find((o) => o.id === orderId);
-        if (order) {
-          order.paymentStatus = 'paid';
-          order.stripePaymentIntentId = pi.id;
-          order.updatedAt = new Date().toISOString();
-          saveDatabase(db);
-        }
-      }
-    }
-
-    if (event.type === 'charge.refunded') {
-      const charge = event.data.object;
-      const piId = charge.payment_intent as string;
-      const db = getDatabase();
-      const order = db.orders.find((o) => o.stripePaymentIntentId === piId);
-      if (order) {
-        order.paymentStatus = 'refunded';
-        order.updatedAt = new Date().toISOString();
-        saveDatabase(db);
-      }
-    }
-
-    return NextResponse.json({ received: true });
-  } catch (error) {
-    console.error('Webhook error:', error);
-    return NextResponse.json({ error: 'Webhook failed' }, { status: 400 });
+    event = stripe.webhooks.constructEvent(raw, sig, secret);
+  } catch (e) {
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : 'Invalid signature' },
+      { status: 400 },
+    );
   }
+
+  if (event.type === 'payment_intent.succeeded') {
+    const intent = event.data.object;
+    const supabase = createAdminClient();
+    await supabase
+      .from('orders')
+      .update({ payment_status: 'paid' })
+      .eq('stripe_payment_intent_id', intent.id);
+  }
+
+  return NextResponse.json({ received: true });
 }

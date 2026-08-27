@@ -1,8 +1,10 @@
 'use client';
 
 import { createContext, useContext, useEffect, useCallback, type ReactNode } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/stores/auth-store';
-import type { SessionUser } from '@/types';
+import type { SessionUser, UserRole } from '@/types';
+import { roleHome } from '@/lib/rbac/permissions';
 
 interface AuthContextValue {
   user: SessionUser | null;
@@ -10,29 +12,45 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<SessionUser>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  accessToken: string | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+async function fetchMe(): Promise<{ user: SessionUser | null; accessToken: string | null }> {
+  const res = await fetch('/api/auth/me');
+  if (!res.ok) return { user: null, accessToken: null };
+  const json = await res.json();
+  return {
+    user: json.user ?? null,
+    accessToken: null,
+  };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { user, isLoading, setUser, setLoading, logout: clearUser } = useAuthStore();
 
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
-      const res = await fetch('/api/auth/me');
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-      } else {
-        setUser(null);
-      }
+      const { user: me } = await fetchMe();
+      setUser(me);
     } catch {
       setUser(null);
+    } finally {
+      setLoading(false);
     }
-  }, [setUser]);
+  }, [setUser, setLoading]);
 
   useEffect(() => {
     refresh();
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      refresh();
+    });
+    return () => subscription.unsubscribe();
   }, [refresh]);
 
   const login = async (email: string, password: string) => {
@@ -41,10 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? 'Login failed');
-    setUser(data.user);
-    return data.user as SessionUser;
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error ?? 'Login failed');
+    const sessionUser = json.user as SessionUser;
+    setUser(sessionUser);
+    return sessionUser;
   };
 
   const logout = async () => {
@@ -53,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, refresh }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, refresh, accessToken: null }}>
       {children}
     </AuthContext.Provider>
   );
@@ -63,4 +82,8 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
+}
+
+export function getPostLoginPath(role: UserRole) {
+  return roleHome[role];
 }

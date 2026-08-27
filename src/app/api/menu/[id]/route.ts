@@ -1,32 +1,35 @@
 import { NextResponse } from 'next/server';
-import { updateMenuItem, deleteMenuItem } from '@/services/order-service';
-import { getSession } from '@/lib/auth';
+import { updateMenuItem, deleteMenuItem } from '@/services/menu-service';
+import { getRequestAuth } from '@/lib/api/auth';
+import { can } from '@/lib/rbac/permissions';
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const session = await getSession();
-  if (!session || !['manager', 'admin'].includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function PATCH(request: Request, ctx: Ctx) {
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!can(user?.role, 'menu:manage')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const { id } = await ctx.params;
+    const body = await request.json();
+    const item = await updateMenuItem(id, body);
+    return NextResponse.json({ item });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  const { id } = await params;
-  const body = await request.json();
-  const item = updateMenuItem(id, body);
-  return NextResponse.json({ item });
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const session = await getSession();
-  if (!session || !['manager', 'admin'].includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+export async function DELETE(request: Request, ctx: Ctx) {
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!can(user?.role, 'menu:manage')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const { id } = await ctx.params;
+    await deleteMenuItem(id);
+    return NextResponse.json({ success: true });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  const { id } = await params;
-  deleteMenuItem(id);
-  return NextResponse.json({ success: true });
 }

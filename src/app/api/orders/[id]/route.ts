@@ -1,48 +1,42 @@
 import { NextResponse } from 'next/server';
-import { orderStatusSchema } from '@/schemas';
 import { getOrderById, updateOrderStatus } from '@/services/order-service';
-import { getSession } from '@/lib/auth';
-import { sendOrderDelivered } from '@/services/email-service';
+import { getRequestAuth } from '@/lib/api/auth';
+import { orderStatusSchema } from '@/schemas';
+import { STAFF_ROLES } from '@/lib/rbac/permissions';
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function GET(request: Request, ctx: Ctx) {
   try {
-    const session = await getSession();
-    if (!session || !['waiter', 'kitchen', 'manager', 'admin'].includes(session.role)) {
+    const { user } = await getRequestAuth(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { id } = await ctx.params;
+    const order = await getOrderById(id);
+    if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!STAFF_ROLES.includes(user.role) && order.userId !== user.id) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-
-    const { id } = await params;
-    const order = getOrderById(id);
-    if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-
-    const body = await request.json();
-    const parsed = orderStatusSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
-    }
-
-    const updated = updateOrderStatus(id, parsed.data.status, parsed.data.note);
-
-    if (parsed.data.status === 'delivered' || parsed.data.status === 'completed') {
-      await sendOrderDelivered(updated);
-    }
-
-    return NextResponse.json({ order: updated });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Update failed';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ order });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
 }
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
-  const order = getOrderById(id);
-  if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  return NextResponse.json({ order });
+export async function PATCH(request: Request, ctx: Ctx) {
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!user || !STAFF_ROLES.includes(user.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const { id } = await ctx.params;
+    const body = await request.json();
+    const parsed = orderStatusSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+    }
+    const order = await updateOrderStatus(id, parsed.data.status, parsed.data.note, user.id);
+    return NextResponse.json({ order });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
+  }
 }

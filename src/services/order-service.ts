@@ -1,408 +1,708 @@
-import { randomUUID } from 'crypto';
-import { getDatabase, saveDatabase } from '@/services/data-store';
-import { siteConfig } from '@/lib/config';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { mapCoupon, mapIngredient, mapOrder, mapSettings, mapTable } from '@/lib/mappers';
 import type {
   Address,
   AnalyticsSummary,
   CartItemSelection,
   Coupon,
   Ingredient,
-  MenuCategory,
-  MenuItem,
   Order,
-  OrderItem,
   OrderStatus,
+  RestaurantSettings,
+  RestaurantTable,
 } from '@/types';
 import type { CheckoutInput } from '@/schemas';
+import { getMenuItemById } from '@/services/menu-service';
 
-export function getCategories(): MenuCategory[] {
-  return getDatabase().categories.sort((a, b) => a.sortOrder - b.sortOrder);
-}
-
-export function getMenuItems(filters?: {
-  categoryId?: string;
-  search?: string;
-  popular?: boolean;
-  featured?: boolean;
-}): MenuItem[] {
-  let items = getDatabase().menuItems.filter((i) => i.isAvailable);
-  if (filters?.categoryId) items = items.filter((i) => i.categoryId === filters.categoryId);
-  if (filters?.popular) items = items.filter((i) => i.isPopular);
-  if (filters?.featured) items = items.filter((i) => i.isFeatured);
-  if (filters?.search) {
-    const q = filters.search.toLowerCase();
-    items = items.filter(
-      (i) =>
-        i.name.toLowerCase().includes(q) ||
-        i.description.toLowerCase().includes(q) ||
-        i.tags.some((t) => t.toLowerCase().includes(q)),
-    );
-  }
-  return items;
-}
-
-export function getMenuItemById(id: string): MenuItem | undefined {
-  return getDatabase().menuItems.find((i) => i.id === id);
-}
-
-export function getAllMenuItems(): MenuItem[] {
-  return getDatabase().menuItems;
-}
-
-export function createMenuItem(data: Omit<MenuItem, 'id' | 'sizes' | 'addons'> & {
-  sizes?: MenuItem['sizes'];
-  addons?: MenuItem['addons'];
-}): MenuItem {
-  const db = getDatabase();
-  const item: MenuItem = {
-    id: randomUUID(),
-    sizes: data.sizes ?? [],
-    addons: data.addons ?? [],
-    ...data,
-  };
-  db.menuItems.push(item);
-  saveDatabase(db);
-  return item;
-}
-
-export function updateMenuItem(id: string, data: Partial<MenuItem>): MenuItem {
-  const db = getDatabase();
-  const idx = db.menuItems.findIndex((i) => i.id === id);
-  if (idx === -1) throw new Error('Menu item not found');
-  db.menuItems[idx] = { ...db.menuItems[idx], ...data };
-  saveDatabase(db);
-  return db.menuItems[idx];
-}
-
-export function deleteMenuItem(id: string): void {
-  const db = getDatabase();
-  db.menuItems = db.menuItems.filter((i) => i.id !== id);
-  saveDatabase(db);
-}
-
-export function calculateItemPrice(
-  item: MenuItem,
-  selection: CartItemSelection,
-): number {
-  let price = item.basePrice;
-  if (item.discountPercent) {
-    price = Math.round(price * (1 - item.discountPercent / 100));
-  }
-  if (selection.sizeId) {
-    const size = item.sizes.find((s) => s.id === selection.sizeId);
-    if (size) price += size.priceModifier;
-  }
-  for (const addonId of selection.addonIds) {
-    const addon = item.addons.find((a) => a.id === addonId);
-    if (addon) price += addon.price;
-  }
-  return price * selection.quantity;
-}
-
-export function buildOrderItems(selections: CartItemSelection[]): OrderItem[] {
-  const db = getDatabase();
-  return selections.map((sel) => {
-    const menuItem = db.menuItems.find((i) => i.id === sel.menuItemId);
-    if (!menuItem) throw new Error(`Menu item ${sel.menuItemId} not found`);
-    const unitPrice = calculateItemPrice(menuItem, { ...sel, quantity: 1 });
-    const size = sel.sizeId ? menuItem.sizes.find((s) => s.id === sel.sizeId) : undefined;
-    const addons = sel.addonIds
-      .map((id) => menuItem.addons.find((a) => a.id === id))
-      .filter(Boolean)
-      .map((a) => ({ name: a!.name, price: a!.price }));
+export async function getSettings(): Promise<RestaurantSettings> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('restaurant_settings')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) {
     return {
-      id: randomUUID(),
-      menuItemId: sel.menuItemId,
+      name: 'Savora',
+      tagline: 'Modern Restaurant Order Management',
+      email: 'hello@savora.com',
+      supportEmail: 'orders@savora.com',
+      phone: '+1 (555) 123-4567',
+      address: '123 Culinary Avenue, Food District, NY 10001',
+      currency: 'usd',
+      currencySymbol: '$',
+      taxRate: 0.08,
+      deliveryFee: 499,
+      freeDeliveryThreshold: 3500,
+      openingHours: 'Mon–Sun: 10:00 AM – 11:00 PM',
+    };
+  }
+  return mapSettings(data);
+}
+
+export async function updateSettings(
+  patch: Partial<RestaurantSettings>,
+): Promise<RestaurantSettings> {
+  const supabase = createAdminClient();
+  const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.name !== undefined) payload.name = patch.name;
+  if (patch.tagline !== undefined) payload.tagline = patch.tagline;
+  if (patch.email !== undefined) payload.email = patch.email;
+  if (patch.supportEmail !== undefined) payload.support_email = patch.supportEmail;
+  if (patch.phone !== undefined) payload.phone = patch.phone;
+  if (patch.address !== undefined) payload.address = patch.address;
+  if (patch.taxRate !== undefined) payload.tax_rate = patch.taxRate;
+  if (patch.deliveryFee !== undefined) payload.delivery_fee = patch.deliveryFee;
+  if (patch.freeDeliveryThreshold !== undefined)
+    payload.free_delivery_threshold = patch.freeDeliveryThreshold;
+  if (patch.openingHours !== undefined) payload.opening_hours = patch.openingHours;
+  if (patch.currencySymbol !== undefined) payload.currency_symbol = patch.currencySymbol;
+
+  const { data, error } = await supabase
+    .from('restaurant_settings')
+    .update(payload)
+    .eq('id', 1)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapSettings(data);
+}
+
+async function buildLineItems(items: CartItemSelection[]) {
+  const lines = [];
+  let subtotal = 0;
+  for (const sel of items) {
+    const menuItem = await getMenuItemById(sel.menuItemId);
+    if (!menuItem || !menuItem.isAvailable) {
+      throw new Error(`Menu item unavailable: ${sel.menuItemId}`);
+    }
+    const size = menuItem.sizes.find((s) => s.id === sel.sizeId);
+    const addons = menuItem.addons.filter((a) => sel.addonIds.includes(a.id));
+    let unit = menuItem.basePrice + (size?.priceModifier ?? 0) + addons.reduce((s, a) => s + a.price, 0);
+    if (menuItem.discountPercent) {
+      unit = Math.round(unit * (1 - menuItem.discountPercent / 100));
+    }
+    const lineSubtotal = unit * sel.quantity;
+    subtotal += lineSubtotal;
+    lines.push({
+      menu_item_id: menuItem.id,
       name: menuItem.name,
       quantity: sel.quantity,
-      unitPrice,
-      sizeName: size?.name,
-      addons,
-      notes: sel.notes,
-      subtotal: unitPrice * sel.quantity,
-    };
-  });
+      unit_price: unit,
+      size_name: size?.name ?? null,
+      addons: addons.map((a) => ({ name: a.name, price: a.price })),
+      notes: sel.notes ?? null,
+      subtotal: lineSubtotal,
+    });
+  }
+  return { lines, subtotal };
 }
 
-export function validateCoupon(code: string, subtotal: number): Coupon | null {
-  const db = getDatabase();
-  const coupon = db.coupons.find(
-    (c) => c.code.toUpperCase() === code.toUpperCase() && c.isActive,
-  );
-  if (!coupon) return null;
+export async function validateCoupon(code: string, subtotal: number): Promise<Coupon | null> {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from('coupons')
+    .select('*')
+    .eq('code', code.toUpperCase())
+    .eq('is_active', true)
+    .maybeSingle();
+  if (!data) return null;
+  const coupon = mapCoupon(data);
+  if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) return null;
   if (coupon.usedCount >= coupon.maxUses) return null;
   if (subtotal < coupon.minOrderAmount) return null;
-  if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) return null;
   return coupon;
 }
 
-export function calculateDiscount(coupon: Coupon, subtotal: number): number {
+function computeDiscount(coupon: Coupon | null, subtotal: number): number {
+  if (!coupon) return 0;
   if (coupon.discountType === 'percentage') {
     return Math.round(subtotal * (coupon.discountValue / 100));
   }
   return Math.min(coupon.discountValue, subtotal);
 }
 
-export function createOrder(input: CheckoutInput, userId?: string): Order {
-  const db = getDatabase();
-  const orderItems = buildOrderItems(input.items);
-  const subtotal = orderItems.reduce((sum, i) => sum + i.subtotal, 0);
-  let discount = 0;
+export async function createOrder(
+  input: CheckoutInput,
+  userId?: string,
+): Promise<Order> {
+  const supabase = createAdminClient();
+  const settings = await getSettings();
+  const { lines, subtotal } = await buildLineItems(input.items);
+
+  let coupon: Coupon | null = null;
   if (input.couponCode) {
-    const coupon = validateCoupon(input.couponCode, subtotal);
-    if (coupon) {
-      discount = calculateDiscount(coupon, subtotal);
-      coupon.usedCount += 1;
-    }
+    coupon = await validateCoupon(input.couponCode, subtotal);
+    if (!coupon) throw new Error('Invalid or expired coupon');
   }
-  const tax = Math.round((subtotal - discount) * siteConfig.taxRate);
-  const deliveryFee =
-    input.type === 'delivery' && subtotal < siteConfig.freeDeliveryThreshold
-      ? siteConfig.deliveryFee
-      : 0;
-  const total = subtotal - discount + tax + deliveryFee;
-  const now = new Date().toISOString();
-  const orderNumber = `SV${String(db.orders.length + 1001).padStart(4, '0')}`;
-
-  let deliveryAddress: Address | undefined;
-  if (input.addressId) {
-    deliveryAddress = db.addresses.find((a) => a.id === input.addressId);
-  } else if (input.deliveryAddress) {
-    deliveryAddress = { id: randomUUID(), userId: userId ?? 'guest', ...input.deliveryAddress };
+  const discount = computeDiscount(coupon, subtotal);
+  const taxable = Math.max(0, subtotal - discount);
+  const tax = Math.round(taxable * settings.taxRate);
+  let deliveryFee = 0;
+  if (input.type === 'delivery') {
+    deliveryFee =
+      taxable >= settings.freeDeliveryThreshold ? 0 : settings.deliveryFee;
   }
-
-  const order: Order = {
-    id: randomUUID(),
-    orderNumber,
-    userId,
-    customerName: input.customerName,
-    customerEmail: input.customerEmail,
-    customerPhone: input.customerPhone,
-    type: input.type,
-    status: 'pending',
-    items: orderItems,
-    subtotal,
-    tax,
-    deliveryFee,
-    discount,
-    total,
-    couponCode: input.couponCode,
-    tableNumber: input.tableNumber,
-    deliveryAddress,
-    notes: input.notes,
-    paymentMethod: input.paymentMethod,
-    paymentStatus: input.paymentMethod === 'card' ? 'pending' : 'paid',
-    stripePaymentIntentId: input.stripePaymentIntentId,
-    priority: 'normal',
-    timeline: [{ status: 'pending', timestamp: now }],
-    createdAt: now,
-    updatedAt: now,
-  };
+  const total = taxable + tax + deliveryFee;
 
   if (input.paymentMethod === 'wallet' && userId) {
-    const user = db.users.find((u) => u.id === userId);
-    if (!user || user.walletBalance < total) throw new Error('Insufficient wallet balance');
-    user.walletBalance -= total;
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('wallet_balance')
+      .eq('id', userId)
+      .single();
+    if (!profile || profile.wallet_balance < total) {
+      throw new Error('Insufficient wallet balance');
+    }
   }
 
-  db.orders.push(order);
-  saveDatabase(db);
-  return order;
+  const { data: orderNumberData } = await supabase.rpc('next_order_number');
+  const orderNumber =
+    typeof orderNumberData === 'string' && orderNumberData
+      ? orderNumberData
+      : `SV${Date.now().toString().slice(-4)}`;
+
+  let deliveryAddress: Address | null = input.deliveryAddress
+    ? {
+        id: 'temp',
+        userId: userId ?? '',
+        label: input.deliveryAddress.label,
+        line1: input.deliveryAddress.line1,
+        line2: input.deliveryAddress.line2,
+        city: input.deliveryAddress.city,
+        postcode: input.deliveryAddress.postcode,
+        isDefault: input.deliveryAddress.isDefault ?? false,
+      }
+    : null;
+  if (input.addressId && userId) {
+    const { data: addr } = await supabase
+      .from('addresses')
+      .select('*')
+      .eq('id', input.addressId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (addr) {
+      deliveryAddress = {
+        id: addr.id,
+        userId: addr.user_id,
+        label: addr.label,
+        line1: addr.line1,
+        line2: addr.line2 ?? undefined,
+        city: addr.city,
+        postcode: addr.postcode,
+        isDefault: addr.is_default,
+      };
+    }
+  }
+
+  if (input.type === 'delivery' && !deliveryAddress) {
+    throw new Error('Delivery address is required');
+  }
+
+  const paymentStatus =
+    input.paymentMethod === 'card' || input.paymentMethod === 'wallet' ? 'paid' : 'pending';
+
+  const { data: orderRow, error: orderError } = await supabase
+    .from('orders')
+    .insert({
+      order_number: orderNumber,
+      user_id: userId ?? null,
+      customer_name: input.customerName,
+      customer_email: input.customerEmail,
+      customer_phone: input.customerPhone,
+      type: input.type,
+      status: 'pending',
+      subtotal,
+      tax,
+      delivery_fee: deliveryFee,
+      discount,
+      total,
+      coupon_code: coupon?.code ?? null,
+      table_number: input.tableNumber ?? null,
+      delivery_address: deliveryAddress,
+      notes: input.notes ?? null,
+      payment_method: input.paymentMethod,
+      payment_status: paymentStatus,
+      stripe_payment_intent_id: input.stripePaymentIntentId ?? null,
+      priority: 'normal',
+    })
+    .select('*')
+    .single();
+
+  if (orderError || !orderRow) throw new Error(orderError?.message ?? 'Failed to create order');
+
+  const { data: itemRows, error: itemsError } = await supabase
+    .from('order_items')
+    .insert(lines.map((l) => ({ ...l, order_id: orderRow.id })))
+    .select('*');
+  if (itemsError) throw new Error(itemsError.message);
+
+  await supabase.from('order_status_events').insert({
+    order_id: orderRow.id,
+    status: 'pending',
+    note: 'Order placed',
+    created_by: userId ?? null,
+  });
+
+  if (coupon) {
+    await supabase
+      .from('coupons')
+      .update({ used_count: coupon.usedCount + 1 })
+      .eq('id', coupon.id);
+    await supabase.from('coupon_redemptions').insert({
+      coupon_id: coupon.id,
+      order_id: orderRow.id,
+      user_id: userId ?? null,
+    });
+  }
+
+  if (input.paymentMethod === 'wallet' && userId) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('wallet_balance')
+      .eq('id', userId)
+      .single();
+    if (profile) {
+      await supabase
+        .from('profiles')
+        .update({ wallet_balance: profile.wallet_balance - total })
+        .eq('id', userId);
+    }
+  }
+
+  if (input.type === 'dine-in' && input.tableNumber) {
+    const num = Number(input.tableNumber);
+    if (!Number.isNaN(num)) {
+      await supabase
+        .from('restaurant_tables')
+        .update({ status: 'occupied', current_order_id: orderRow.id })
+        .eq('number', num);
+    }
+  }
+
+  // Soft inventory decrement for demo (first matching ingredient names ignored — decrement low stock items slightly)
+  await softDecrementInventory(lines.length);
+
+  const { data: events } = await supabase
+    .from('order_status_events')
+    .select('*')
+    .eq('order_id', orderRow.id)
+    .order('created_at');
+
+  return mapOrder(orderRow, itemRows ?? [], events ?? []);
 }
 
-export function getOrders(filters?: {
+async function softDecrementInventory(itemCount: number) {
+  const supabase = createAdminClient();
+  const { data: ingredients } = await supabase.from('ingredients').select('*').limit(itemCount);
+  for (const ing of ingredients ?? []) {
+    const next = Math.max(0, Number(ing.quantity) - 0.25);
+    await supabase.from('ingredients').update({ quantity: next }).eq('id', ing.id);
+  }
+}
+
+export async function getOrders(filters?: {
   userId?: string;
   status?: OrderStatus | OrderStatus[];
-  type?: string;
   limit?: number;
-}): Order[] {
-  let orders = [...getDatabase().orders].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
-  if (filters?.userId) orders = orders.filter((o) => o.userId === filters.userId);
+}): Promise<Order[]> {
+  const supabase = createAdminClient();
+  let query = supabase.from('orders').select('*').order('created_at', { ascending: false });
+  if (filters?.userId) query = query.eq('user_id', filters.userId);
   if (filters?.status) {
-    const statuses = Array.isArray(filters.status) ? filters.status : [filters.status];
-    orders = orders.filter((o) => statuses.includes(o.status));
+    if (Array.isArray(filters.status)) query = query.in('status', filters.status);
+    else query = query.eq('status', filters.status);
   }
-  if (filters?.type) orders = orders.filter((o) => o.type === filters.type);
-  if (filters?.limit) orders = orders.slice(0, filters.limit);
-  return orders;
+  if (filters?.limit) query = query.limit(filters.limit);
+
+  const { data: orders, error } = await query;
+  if (error) throw new Error(error.message);
+  if (!orders?.length) return [];
+
+  const ids = orders.map((o) => o.id);
+  const [{ data: items }, { data: events }] = await Promise.all([
+    supabase.from('order_items').select('*').in('order_id', ids),
+    supabase.from('order_status_events').select('*').in('order_id', ids).order('created_at'),
+  ]);
+
+  return orders.map((o) =>
+    mapOrder(
+      o,
+      (items ?? []).filter((i) => i.order_id === o.id),
+      (events ?? []).filter((e) => e.order_id === o.id),
+    ),
+  );
 }
 
-export function getOrderById(id: string): Order | undefined {
-  return getDatabase().orders.find((o) => o.id === id);
+export async function getOrderById(id: string): Promise<Order | null> {
+  const supabase = createAdminClient();
+  const { data: order, error } = await supabase.from('orders').select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!order) return null;
+  const [{ data: items }, { data: events }] = await Promise.all([
+    supabase.from('order_items').select('*').eq('order_id', id),
+    supabase.from('order_status_events').select('*').eq('order_id', id).order('created_at'),
+  ]);
+  return mapOrder(order, items ?? [], events ?? []);
 }
 
-export function updateOrderStatus(
+export async function updateOrderStatus(
   id: string,
   status: OrderStatus,
   note?: string,
-): Order {
-  const db = getDatabase();
-  const order = db.orders.find((o) => o.id === id);
-  if (!order) throw new Error('Order not found');
-  order.status = status;
-  order.updatedAt = new Date().toISOString();
-  order.timeline.push({ status, timestamp: order.updatedAt, note });
-  if (status === 'completed' || status === 'delivered') {
-    order.paymentStatus = 'paid';
-  }
-  saveDatabase(db);
-  return order;
-}
+  actorId?: string,
+): Promise<Order> {
+  const supabase = createAdminClient();
+  const { data: order, error } = await supabase
+    .from('orders')
+    .update({ status })
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
 
-export function assignWaiter(orderId: string, waiterId: string): Order {
-  const db = getDatabase();
-  const order = db.orders.find((o) => o.id === orderId);
-  if (!order) throw new Error('Order not found');
-  order.assignedWaiterId = waiterId;
-  order.updatedAt = new Date().toISOString();
-  saveDatabase(db);
-  return order;
-}
-
-export function getIngredients(): Ingredient[] {
-  return getDatabase().ingredients;
-}
-
-export function createIngredient(data: Omit<Ingredient, 'id'>): Ingredient {
-  const db = getDatabase();
-  const ingredient: Ingredient = { id: randomUUID(), ...data };
-  db.ingredients.push(ingredient);
-  saveDatabase(db);
-  return ingredient;
-}
-
-export function updateIngredient(id: string, data: Partial<Ingredient>): Ingredient {
-  const db = getDatabase();
-  const idx = db.ingredients.findIndex((i) => i.id === id);
-  if (idx === -1) throw new Error('Ingredient not found');
-  db.ingredients[idx] = { ...db.ingredients[idx], ...data };
-  saveDatabase(db);
-  return db.ingredients[idx];
-}
-
-export function deleteIngredient(id: string): void {
-  const db = getDatabase();
-  db.ingredients = db.ingredients.filter((i) => i.id !== id);
-  saveDatabase(db);
-}
-
-export function getCoupons(): Coupon[] {
-  return getDatabase().coupons;
-}
-
-export function createCoupon(data: Omit<Coupon, 'id' | 'usedCount'>): Coupon {
-  const db = getDatabase();
-  const coupon: Coupon = { id: randomUUID(), usedCount: 0, ...data };
-  db.coupons.push(coupon);
-  saveDatabase(db);
-  return coupon;
-}
-
-export function updateCoupon(id: string, data: Partial<Coupon>): Coupon {
-  const db = getDatabase();
-  const idx = db.coupons.findIndex((c) => c.id === id);
-  if (idx === -1) throw new Error('Coupon not found');
-  db.coupons[idx] = { ...db.coupons[idx], ...data };
-  saveDatabase(db);
-  return db.coupons[idx];
-}
-
-export function deleteCoupon(id: string): void {
-  const db = getDatabase();
-  db.coupons = db.coupons.filter((c) => c.id !== id);
-  saveDatabase(db);
-}
-
-export function getAddresses(userId: string): Address[] {
-  return getDatabase().addresses.filter((a) => a.userId === userId);
-}
-
-export function createAddress(userId: string, data: Omit<Address, 'id' | 'userId'>): Address {
-  const db = getDatabase();
-  if (data.isDefault) {
-    db.addresses.filter((a) => a.userId === userId).forEach((a) => (a.isDefault = false));
-  }
-  const address: Address = { id: randomUUID(), userId, ...data };
-  db.addresses.push(address);
-  saveDatabase(db);
-  return address;
-}
-
-export function deleteAddress(id: string, userId: string): void {
-  const db = getDatabase();
-  db.addresses = db.addresses.filter((a) => !(a.id === id && a.userId === userId));
-  saveDatabase(db);
-}
-
-export function toggleFavorite(userId: string, itemId: string): string[] {
-  const db = getDatabase();
-  const user = db.users.find((u) => u.id === userId);
-  if (!user) throw new Error('User not found');
-  const idx = user.favoriteItemIds.indexOf(itemId);
-  if (idx >= 0) user.favoriteItemIds.splice(idx, 1);
-  else user.favoriteItemIds.push(itemId);
-  user.updatedAt = new Date().toISOString();
-  saveDatabase(db);
-  return user.favoriteItemIds;
-}
-
-export function getAnalytics(): AnalyticsSummary {
-  const db = getDatabase();
-  const completedOrders = db.orders.filter(
-    (o) => o.paymentStatus === 'paid' || o.status === 'completed',
-  );
-  const revenue = completedOrders.reduce((s, o) => s + o.total, 0);
-  const customers = db.users.filter((u) => u.role === 'customer').length;
-  const inventoryAlerts = db.ingredients.filter((i) => i.quantity <= i.minStock).length;
-
-  const last7Days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return d.toISOString().split('T')[0];
+  await supabase.from('order_status_events').insert({
+    order_id: id,
+    status,
+    note: note ?? null,
+    created_by: actorId ?? null,
   });
 
-  const revenueTrend = last7Days.map((date) => ({
-    date,
-    revenue: completedOrders
-      .filter((o) => o.createdAt.startsWith(date))
-      .reduce((s, o) => s + o.total, 0),
-  }));
+  if (status === 'completed' || status === 'cancelled') {
+    await supabase
+      .from('restaurant_tables')
+      .update({ status: 'available', current_order_id: null })
+      .eq('current_order_id', id);
+  }
 
-  const ordersPerDay = last7Days.map((date) => ({
-    date,
-    count: db.orders.filter((o) => o.createdAt.startsWith(date)).length,
-  }));
+  return (await getOrderById(id))!;
+}
+
+export async function getIngredients(): Promise<Ingredient[]> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.from('ingredients').select('*').order('name');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapIngredient);
+}
+
+export async function createIngredient(
+  input: Omit<Ingredient, 'id'>,
+): Promise<Ingredient> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('ingredients')
+    .insert({
+      name: input.name,
+      unit: input.unit,
+      quantity: input.quantity,
+      min_stock: input.minStock,
+      expiry_date: input.expiryDate ?? null,
+      supplier: input.supplier ?? null,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapIngredient(data);
+}
+
+export async function updateIngredient(
+  id: string,
+  patch: Partial<Ingredient>,
+): Promise<Ingredient> {
+  const supabase = createAdminClient();
+  const payload: Record<string, unknown> = {};
+  if (patch.name !== undefined) payload.name = patch.name;
+  if (patch.unit !== undefined) payload.unit = patch.unit;
+  if (patch.quantity !== undefined) payload.quantity = patch.quantity;
+  if (patch.minStock !== undefined) payload.min_stock = patch.minStock;
+  if (patch.expiryDate !== undefined) payload.expiry_date = patch.expiryDate;
+  if (patch.supplier !== undefined) payload.supplier = patch.supplier;
+
+  const { data, error } = await supabase
+    .from('ingredients')
+    .update(payload)
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapIngredient(data);
+}
+
+export async function deleteIngredient(id: string): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase.from('ingredients').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function getCoupons(): Promise<Coupon[]> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.from('coupons').select('*').order('code');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapCoupon);
+}
+
+export async function createCoupon(input: Omit<Coupon, 'id' | 'usedCount'>): Promise<Coupon> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('coupons')
+    .insert({
+      code: input.code.toUpperCase(),
+      description: input.description,
+      discount_type: input.discountType,
+      discount_value: input.discountValue,
+      min_order_amount: input.minOrderAmount,
+      max_uses: input.maxUses,
+      used_count: 0,
+      is_active: input.isActive,
+      expires_at: input.expiresAt ?? null,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapCoupon(data);
+}
+
+export async function updateCoupon(id: string, patch: Partial<Coupon>): Promise<Coupon> {
+  const supabase = createAdminClient();
+  const payload: Record<string, unknown> = {};
+  if (patch.code !== undefined) payload.code = patch.code.toUpperCase();
+  if (patch.description !== undefined) payload.description = patch.description;
+  if (patch.discountType !== undefined) payload.discount_type = patch.discountType;
+  if (patch.discountValue !== undefined) payload.discount_value = patch.discountValue;
+  if (patch.minOrderAmount !== undefined) payload.min_order_amount = patch.minOrderAmount;
+  if (patch.maxUses !== undefined) payload.max_uses = patch.maxUses;
+  if (patch.isActive !== undefined) payload.is_active = patch.isActive;
+  if (patch.expiresAt !== undefined) payload.expires_at = patch.expiresAt;
+
+  const { data, error } = await supabase
+    .from('coupons')
+    .update(payload)
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapCoupon(data);
+}
+
+export async function deleteCoupon(id: string): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase.from('coupons').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function getTables(): Promise<RestaurantTable[]> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('restaurant_tables')
+    .select('*')
+    .order('number', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapTable);
+}
+
+export async function updateTable(
+  id: string,
+  patch: Partial<Pick<RestaurantTable, 'status' | 'seats' | 'currentOrderId'>>,
+): Promise<RestaurantTable> {
+  const supabase = createAdminClient();
+  const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.status !== undefined) payload.status = patch.status;
+  if (patch.seats !== undefined) payload.seats = patch.seats;
+  if (patch.currentOrderId !== undefined) payload.current_order_id = patch.currentOrderId;
+
+  const { data, error } = await supabase
+    .from('restaurant_tables')
+    .update(payload)
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapTable(data);
+}
+
+export async function getAnalytics(): Promise<AnalyticsSummary> {
+  const supabase = createAdminClient();
+  const [{ data: orders }, { data: ingredients }, { count: customerCount }] = await Promise.all([
+    supabase.from('orders').select('*'),
+    supabase.from('ingredients').select('*'),
+    supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .eq('role', 'customer'),
+  ]);
+
+  const list = orders ?? [];
+  const paid = list.filter((o) => o.payment_status === 'paid' || o.status === 'completed');
+  const revenue = paid.reduce((s, o) => s + o.total, 0);
+  const alerts = (ingredients ?? []).filter((i) => Number(i.quantity) < Number(i.min_stock)).length;
+
+  const days: AnalyticsSummary['revenueTrend'] = [];
+  const ordersPerDay: AnalyticsSummary['ordersPerDay'] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const dayOrders = list.filter((o) => o.created_at.slice(0, 10) === key);
+    days.push({
+      date: key,
+      revenue: dayOrders.reduce((s, o) => s + o.total, 0),
+    });
+    ordersPerDay.push({ date: key, count: dayOrders.length });
+  }
 
   const dishMap = new Map<string, { count: number; revenue: number }>();
-  for (const order of completedOrders) {
-    for (const item of order.items) {
-      const existing = dishMap.get(item.name) ?? { count: 0, revenue: 0 };
-      existing.count += item.quantity;
-      existing.revenue += item.subtotal;
-      dishMap.set(item.name, existing);
+  const orderIds = list.map((o) => o.id);
+  if (orderIds.length) {
+    const { data: items } = await supabase.from('order_items').select('*').in('order_id', orderIds);
+    for (const item of items ?? []) {
+      const cur = dishMap.get(item.name) ?? { count: 0, revenue: 0 };
+      cur.count += item.quantity;
+      cur.revenue += item.subtotal;
+      dishMap.set(item.name, cur);
     }
   }
-  const popularDishes = Array.from(dishMap.entries())
-    .map(([name, data]) => ({ name, ...data }))
+  const popularDishes = [...dishMap.entries()]
+    .map(([name, v]) => ({ name, ...v }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 5);
+    .slice(0, 8);
+
+  // Retention derived from order history (real, not mock)
+  const byMonth = new Map<string, { users: Set<string>; emails: Set<string> }>();
+  for (const o of list) {
+    const month = o.created_at.slice(0, 7);
+    const bucket = byMonth.get(month) ?? { users: new Set(), emails: new Set() };
+    if (o.user_id) bucket.users.add(o.user_id);
+    else bucket.emails.add(o.customer_email);
+    byMonth.set(month, bucket);
+  }
+  const months = [...byMonth.keys()].sort().slice(-4);
+  const seen = new Set<string>();
+  const customerRetention = months.map((month) => {
+    const bucket = byMonth.get(month)!;
+    const ids = [...bucket.users, ...bucket.emails];
+    let returning = 0;
+    let neu = 0;
+    for (const id of ids) {
+      if (seen.has(id)) returning++;
+      else {
+        neu++;
+        seen.add(id);
+      }
+    }
+    return { month, returning, new: neu };
+  });
 
   return {
     revenue,
-    orders: db.orders.length,
-    customers,
-    inventoryAlerts,
-    averageOrderValue: completedOrders.length ? Math.round(revenue / completedOrders.length) : 0,
-    revenueTrend,
+    orders: list.length,
+    customers: customerCount ?? 0,
+    inventoryAlerts: alerts,
+    averageOrderValue: list.length ? Math.round(revenue / Math.max(paid.length, 1)) : 0,
+    revenueTrend: days,
     ordersPerDay,
     popularDishes,
-    customerRetention: [
-      { month: 'Apr', returning: 45, new: 32 },
-      { month: 'May', returning: 52, new: 28 },
-      { month: 'Jun', returning: 61, new: 35 },
-      { month: 'Jul', returning: 58, new: 41 },
-    ],
+    customerRetention,
   };
+}
+
+export async function getUserAddresses(userId: string): Promise<Address[]> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('addresses')
+    .select('*')
+    .eq('user_id', userId)
+    .order('is_default', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    label: row.label,
+    line1: row.line1,
+    line2: row.line2 ?? undefined,
+    city: row.city,
+    postcode: row.postcode,
+    isDefault: row.is_default,
+  }));
+}
+
+export async function createAddress(
+  userId: string,
+  input: Omit<Address, 'id' | 'userId'>,
+): Promise<Address> {
+  const supabase = createAdminClient();
+  if (input.isDefault) {
+    await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId);
+  }
+  const { data, error } = await supabase
+    .from('addresses')
+    .insert({
+      user_id: userId,
+      label: input.label,
+      line1: input.line1,
+      line2: input.line2 ?? null,
+      city: input.city,
+      postcode: input.postcode,
+      is_default: input.isDefault,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return {
+    id: data.id,
+    userId: data.user_id,
+    label: data.label,
+    line1: data.line1,
+    line2: data.line2 ?? undefined,
+    city: data.city,
+    postcode: data.postcode,
+    isDefault: data.is_default,
+  };
+}
+
+export async function deleteAddress(userId: string, id: string): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase.from('addresses').delete().eq('id', id).eq('user_id', userId);
+  if (error) throw new Error(error.message);
+}
+
+export async function getFavoriteIds(userId: string): Promise<string[]> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('favorites')
+    .select('menu_item_id')
+    .eq('user_id', userId);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => r.menu_item_id);
+}
+
+export async function toggleFavorite(userId: string, menuItemId: string): Promise<string[]> {
+  const supabase = createAdminClient();
+  const { data: existing } = await supabase
+    .from('favorites')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('menu_item_id', menuItemId)
+    .maybeSingle();
+  if (existing) {
+    await supabase
+      .from('favorites')
+      .delete()
+      .eq('user_id', userId)
+      .eq('menu_item_id', menuItemId);
+  } else {
+    await supabase.from('favorites').insert({ user_id: userId, menu_item_id: menuItemId });
+  }
+  return getFavoriteIds(userId);
+}
+
+export async function createContactMessage(input: {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+}) {
+  const supabase = createAdminClient();
+  const { error } = await supabase.from('contact_messages').insert(input);
+  if (error) throw new Error(error.message);
 }

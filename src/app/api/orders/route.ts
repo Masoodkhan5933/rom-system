@@ -1,63 +1,42 @@
 import { NextResponse } from 'next/server';
+import { createOrder, getOrders } from '@/services/order-service';
+import { getRequestAuth } from '@/lib/api/auth';
 import { checkoutSchema } from '@/schemas';
-import { createOrder, getOrderById } from '@/services/order-service';
-import { getSession } from '@/lib/auth';
-import { sendOrderConfirmation, sendPaymentConfirmation, sendAdminAlert } from '@/services/email-service';
+import { STAFF_ROLES } from '@/lib/rbac/permissions';
+import type { OrderStatus } from '@/types';
 
-export async function POST(request: Request) {
+export async function GET(request: Request) {
   try {
-    const body = await request.json();
-    const parsed = checkoutSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Validation failed', details: parsed.error.flatten() },
-        { status: 400 },
-      );
-    }
+    const { user } = await getRequestAuth(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const session = await getSession();
-    const order = createOrder(parsed.data, session?.id);
+    const { searchParams } = new URL(request.url);
+    const statusParam = searchParams.get('status');
+    const statuses = statusParam ? (statusParam.split(',') as OrderStatus[]) : undefined;
+    const isStaff = STAFF_ROLES.includes(user.role);
 
-    await Promise.allSettled([
-      sendOrderConfirmation(order),
-      parsed.data.paymentMethod === 'card' ? sendPaymentConfirmation(order) : Promise.resolve(),
-      sendAdminAlert(`New Order ${order.orderNumber}`, `New ${order.type} order for $${(order.total / 100).toFixed(2)}`),
-    ]);
-
-    return NextResponse.json({ order });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Order failed';
-    return NextResponse.json({ error: message }, { status: 500 });
+    const orders = await getOrders({
+      userId: isStaff ? undefined : user.id,
+      status: statuses,
+      limit: searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined,
+    });
+    return NextResponse.json({ orders });
+  } catch (e) {
+    return NextResponse.json({ orders: [], error: e instanceof Error ? e.message : 'Failed' });
   }
 }
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const session = await getSession();
-  const orderId = searchParams.get('id');
-
-  if (orderId) {
-    const order = getOrderById(orderId);
-    if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    if (order.userId && order.userId !== session?.id && !['waiter', 'kitchen', 'manager', 'admin'].includes(session?.role ?? '')) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+export async function POST(request: Request) {
+  try {
+    const { user } = await getRequestAuth(request);
+    const body = await request.json();
+    const parsed = checkoutSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
     }
-    return NextResponse.json({ order });
+    const order = await createOrder(parsed.data, user?.id);
+    return NextResponse.json({ order }, { status: 201 });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  const { getOrders } = await import('@/services/order-service');
-  const status = searchParams.get('status');
-  const type = searchParams.get('type');
-  const limit = searchParams.get('limit');
-
-  const isStaff = session && ['waiter', 'kitchen', 'manager', 'admin'].includes(session.role);
-
-  const orders = getOrders({
-    userId: isStaff ? undefined : session?.id,
-    status: status ? (status.includes(',') ? status.split(',') as never : status as never) : undefined,
-    type: type ?? undefined,
-    limit: limit ? Number(limit) : undefined,
-  });
-
-  return NextResponse.json({ orders });
 }

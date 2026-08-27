@@ -40,6 +40,7 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
         kitchen: '/kitchen',
         manager: '/admin',
         admin: '/admin',
+        superadmin: '/admin',
       };
       router.push(redirectTo ?? roleRedirects[user.role] ?? '/dashboard');
     } catch (err) {
@@ -93,11 +94,9 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
             {loading ? 'Signing in...' : 'Sign In'}
           </Button>
         </form>
-        {portal !== 'customer' && (
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            Demo: {portal}@demo.com / Demo1234!
-          </p>
-        )}
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          Demo: {portal === 'admin' ? 'admin@demo.com' : portal === 'staff' ? 'waiter@demo.com' : portal === 'kitchen' ? 'kitchen@demo.com' : 'customer@demo.com'} / Demo1234!
+        </p>
       </CardContent>
     </Card>
   );

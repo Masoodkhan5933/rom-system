@@ -25,15 +25,15 @@ export function SignupForm() {
   const onSubmit = async (data: SignupInput) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/signup', {
+      const res = await fetch('/api/v1/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error ?? 'Signup failed');
-      toast.success('Account created successfully!');
-      router.push('/dashboard');
+      toast.success(result.data?.message ?? 'Account created successfully!');
+      router.push(result.data?.accessToken ? '/dashboard' : '/verify-email');
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Signup failed');

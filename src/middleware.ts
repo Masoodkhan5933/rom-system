@@ -1,39 +1,47 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { verifySessionToken, SESSION_COOKIE } from '@/lib/auth';
+import { updateSession } from '@/lib/supabase/middleware';
+import { portalRoles, roleHome } from '@/lib/rbac/permissions';
 import type { UserRole } from '@/types';
 
-const publicRoutes = [
+const publicExact = new Set([
   '/',
   '/menu',
   '/about',
   '/contact',
+  '/privacy',
+  '/terms',
+  '/cart',
   '/login',
   '/signup',
   '/forgot-password',
   '/reset-password',
   '/verify-email',
-];
+  '/staff/login',
+  '/kitchen/login',
+  '/admin/login',
+]);
 
-const authRoutes = ['/login', '/signup', '/forgot-password', '/reset-password', '/staff/login', '/kitchen/login', '/admin/login'];
+const authRoutes = new Set([
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/staff/login',
+  '/kitchen/login',
+  '/admin/login',
+]);
 
-const roleRouteMap: Record<string, UserRole[]> = {
-  '/dashboard': ['customer'],
-  '/staff': ['waiter', 'manager', 'admin'],
-  '/kitchen': ['kitchen', 'manager', 'admin'],
-  '/admin': ['manager', 'admin'],
-};
-
-function isPublicRoute(pathname: string): boolean {
-  return publicRoutes.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+function isPublic(pathname: string) {
+  if (publicExact.has(pathname)) return true;
+  if (pathname.startsWith('/menu/')) return true;
+  return false;
 }
 
-function isAuthRoute(pathname: string): boolean {
-  return authRoutes.some((r) => pathname === r || pathname.startsWith(`${r}/`));
-}
-
-function getRequiredRoles(pathname: string): UserRole[] | null {
-  for (const [prefix, roles] of Object.entries(roleRouteMap)) {
+function requiredRoles(pathname: string): UserRole[] | null {
+  for (const [prefix, roles] of Object.entries(portalRoles)) {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return roles;
+  }
+  if (pathname.startsWith('/checkout') || pathname.startsWith('/orders/')) {
+    return ['customer', 'waiter', 'kitchen', 'manager', 'admin', 'superadmin'];
   }
   return null;
 }
@@ -41,48 +49,49 @@ function getRequiredRoles(pathname: string): UserRole[] | null {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname.startsWith('/api') || pathname.startsWith('/_next') || pathname.includes('.')) {
+  if (
+    pathname.startsWith('/api') ||
+    pathname.startsWith('/_next') ||
+    pathname.includes('.')
+  ) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  const session = token ? await verifySessionToken(token) : null;
-
-  if (isAuthRoute(pathname) && session) {
-    const redirect = getRoleRedirect(session.role);
-    return NextResponse.redirect(new URL(redirect, request.url));
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return NextResponse.next();
   }
 
-  const requiredRoles = getRequiredRoles(pathname);
-  if (requiredRoles) {
-    if (!session) {
+  const { supabase, user, supabaseResponse } = await updateSession(request);
+
+  let role: UserRole | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+    role = (profile?.role as UserRole) ?? null;
+  }
+
+  if (authRoutes.has(pathname) && user && role) {
+    return NextResponse.redirect(new URL(roleHome[role], request.url));
+  }
+
+  const roles = requiredRoles(pathname);
+  if (roles) {
+    if (!user || !role) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
       return NextResponse.redirect(loginUrl);
     }
-    if (!requiredRoles.includes(session.role)) {
-      return NextResponse.redirect(new URL(getRoleRedirect(session.role), request.url));
+    if (!roles.includes(role)) {
+      return NextResponse.redirect(new URL(roleHome[role], request.url));
     }
+  } else if (!isPublic(pathname) && pathname.startsWith('/orders/') && !user) {
+    return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  if (!isPublicRoute(pathname) && !requiredRoles && pathname.startsWith('/orders/')) {
-    if (!session) {
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
-  }
-
-  return NextResponse.next();
-}
-
-function getRoleRedirect(role: UserRole): string {
-  const map: Record<UserRole, string> = {
-    customer: '/dashboard',
-    waiter: '/staff',
-    kitchen: '/kitchen',
-    manager: '/admin',
-    admin: '/admin',
-  };
-  return map[role];
+  return supabaseResponse;
 }
 
 export const config = {

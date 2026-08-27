@@ -6,15 +6,120 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { formatPrice } from '@/lib/config';
-import type { MenuItem } from '@/types';
+import type { MenuCategory, MenuItem } from '@/types';
 import { toast } from 'sonner';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
+
+const emptyForm = {
+  name: '',
+  description: '',
+  image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop',
+  basePrice: 999,
+  categoryId: '',
+  prepTimeMinutes: 15,
+  isAvailable: true,
+  isPopular: false,
+  isFeatured: false,
+  tags: '',
+};
 
 export default function AdminMenuPage() {
   const [items, setItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<MenuItem | null>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
 
-  const load = () => fetch('/api/menu?all=true').then((r) => r.json()).then((d) => setItems(d.items ?? []));
-  useEffect(() => { load(); }, []);
+  const load = () =>
+    fetch('/api/menu?all=true')
+      .then((r) => r.json())
+      .then((d) => {
+        setItems(d.items ?? []);
+        setCategories(d.categories ?? []);
+        if (!form.categoryId && d.categories?.[0]) {
+          setForm((f) => ({ ...f, categoryId: d.categories[0].id }));
+        }
+      });
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ ...emptyForm, categoryId: categories[0]?.id ?? '' });
+    setOpen(true);
+  };
+
+  const openEdit = (item: MenuItem) => {
+    setEditing(item);
+    setForm({
+      name: item.name,
+      description: item.description,
+      image: item.image,
+      basePrice: item.basePrice,
+      categoryId: item.categoryId,
+      prepTimeMinutes: item.prepTimeMinutes,
+      isAvailable: item.isAvailable,
+      isPopular: item.isPopular,
+      isFeatured: item.isFeatured,
+      tags: item.tags.join(', '),
+    });
+    setOpen(true);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        tags: form.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+        sizes: editing?.sizes ?? [],
+        addons: editing?.addons ?? [],
+      };
+      const res = await fetch(editing ? `/api/menu/${editing.id}` : '/api/menu', {
+        method: editing ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast.success(editing ? 'Item updated' : 'Item created');
+      setOpen(false);
+      load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm('Delete this menu item?')) return;
+    const res = await fetch(`/api/menu/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      toast.error('Delete failed');
+      return;
+    }
+    toast.success('Deleted');
+    load();
+  };
 
   const toggleAvailability = async (id: string, isAvailable: boolean) => {
     await fetch(`/api/menu/${id}`, {
@@ -22,33 +127,136 @@ export default function AdminMenuPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isAvailable }),
     });
-    toast.success('Menu item updated');
+    toast.success('Availability updated');
     load();
   };
 
   return (
     <DashboardLayout role="admin">
-      <PageHeader title="Menu Management" description="Manage dishes, pricing, and availability" />
+      <PageHeader title="Menu Management" description="Create, edit, and manage dishes">
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={openCreate} className="bg-gradient-to-r from-violet-600 to-indigo-600">
+              <Plus className="mr-2 h-4 w-4" /> Add Item
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{editing ? 'Edit Menu Item' : 'New Menu Item'}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <Label>Name</Label>
+                <Input
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Description</Label>
+                <Textarea
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Image URL</Label>
+                <Input
+                  value={form.image}
+                  onChange={(e) => setForm({ ...form, image: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Price (cents)</Label>
+                  <Input
+                    type="number"
+                    value={form.basePrice}
+                    onChange={(e) => setForm({ ...form, basePrice: Number(e.target.value) })}
+                  />
+                </div>
+                <div>
+                  <Label>Prep (min)</Label>
+                  <Input
+                    type="number"
+                    value={form.prepTimeMinutes}
+                    onChange={(e) =>
+                      setForm({ ...form, prepTimeMinutes: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>Category</Label>
+                <select
+                  className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={form.categoryId}
+                  onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label>Tags (comma separated)</Label>
+                <Input
+                  value={form.tags}
+                  onChange={(e) => setForm({ ...form, tags: e.target.value })}
+                />
+              </div>
+              <Button
+                onClick={save}
+                disabled={saving}
+                className="w-full bg-gradient-to-r from-violet-600 to-indigo-600"
+              >
+                {saving ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </PageHeader>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <div key={item.id} className="flex gap-4 rounded-2xl border border-white/10 bg-card/60 p-4 backdrop-blur-sm">
+          <div
+            key={item.id}
+            className="flex gap-4 rounded-2xl border border-white/10 bg-card/60 p-4 backdrop-blur-sm"
+          >
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl">
               <Image src={item.image} alt={item.name} fill className="object-cover" />
             </div>
             <div className="flex-1">
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold">{item.name}</p>
-                  <p className="text-sm font-medium text-violet-600">{formatPrice(item.basePrice)}</p>
+                  <p className="text-sm font-medium text-violet-600">
+                    {formatPrice(item.basePrice)}
+                  </p>
                 </div>
                 <div className="flex gap-1">
-                  {item.isPopular && <Badge variant="secondary">Popular</Badge>}
-                  {item.isFeatured && <Badge>Featured</Badge>}
+                  <Button size="icon" variant="ghost" onClick={() => openEdit(item)}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button size="icon" variant="ghost" onClick={() => remove(item.id)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
                 </div>
               </div>
+              <div className="mt-1 flex gap-1">
+                {item.isPopular && <Badge variant="secondary">Popular</Badge>}
+                {item.isFeatured && <Badge>Featured</Badge>}
+              </div>
               <div className="mt-2 flex items-center gap-2">
-                <Switch checked={item.isAvailable} onCheckedChange={(v) => toggleAvailability(item.id, v)} />
-                <span className="text-xs text-muted-foreground">{item.isAvailable ? 'Available' : 'Unavailable'}</span>
+                <Switch
+                  checked={item.isAvailable}
+                  onCheckedChange={(v) => toggleAvailability(item.id, v)}
+                />
+                <span className="text-xs text-muted-foreground">
+                  {item.isAvailable ? 'Available' : 'Unavailable'}
+                </span>
               </div>
             </div>
           </div>

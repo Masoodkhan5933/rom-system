@@ -1,31 +1,28 @@
 import { NextResponse } from 'next/server';
-import { loginSchema } from '@/schemas';
-import { authenticateUser } from '@/services/auth-service';
-import { createSessionToken, setSessionCookie } from '@/lib/auth';
-import { roleRoutes } from '@/lib/config';
+import { createClient } from '@/lib/supabase/server';
+import { mapProfile } from '@/lib/mappers';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const parsed = loginSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 400 });
-    }
-
-    const user = await authenticateUser(parsed.data.email, parsed.data.password);
-    if (!user) {
-      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
-    }
-
-    const token = await createSessionToken(user);
-    await setSessionCookie(token);
-
-    return NextResponse.json({
-      user,
-      redirect: roleRoutes[user.role] ?? '/dashboard',
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: body.email,
+      password: body.password,
     });
-  } catch (error) {
-    console.error('Login error:', error);
-    return NextResponse.json({ error: 'Login failed' }, { status: 500 });
+    if (error || !data.user) {
+      return NextResponse.json({ error: error?.message ?? 'Invalid credentials' }, { status: 401 });
+    }
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.user.id)
+      .maybeSingle();
+    if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
+    return NextResponse.json({
+      user: mapProfile(profile, Boolean(data.user.email_confirmed_at)),
+    });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
 }

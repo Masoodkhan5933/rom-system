@@ -1,3 +1,5 @@
+import { roleHome, roleLabels as rbacLabels } from '@/lib/rbac/permissions';
+
 export const siteConfig = {
   name: process.env.NEXT_PUBLIC_APP_NAME ?? 'Savora',
   tagline: 'Modern Restaurant Order Management',
@@ -24,18 +26,5 @@ export function formatPriceWhole(cents: number): string {
   return `${siteConfig.currencySymbol}${Math.round(cents / 100)}`;
 }
 
-export const roleRoutes: Record<string, string> = {
-  customer: '/dashboard',
-  waiter: '/staff',
-  kitchen: '/kitchen',
-  manager: '/admin',
-  admin: '/admin',
-};
-
-export const roleLabels: Record<string, string> = {
-  customer: 'Customer',
-  waiter: 'Waiter',
-  kitchen: 'Kitchen Staff',
-  manager: 'Manager',
-  admin: 'Administrator',
-};
+export const roleRoutes = roleHome;
+export const roleLabels = rbacLabels;

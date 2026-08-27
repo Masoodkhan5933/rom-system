@@ -1,24 +1,36 @@
 import { NextResponse } from 'next/server';
 import { getIngredients, createIngredient } from '@/services/order-service';
+import { getRequestAuth } from '@/lib/api/auth';
+import { can } from '@/lib/rbac/permissions';
 import { ingredientSchema } from '@/schemas';
-import { getSession } from '@/lib/auth';
 
-export async function GET() {
-  return NextResponse.json({ ingredients: getIngredients() });
+export async function GET(request: Request) {
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!can(user?.role, 'inventory:read')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const ingredients = await getIngredients();
+    return NextResponse.json({ ingredients });
+  } catch (e) {
+    return NextResponse.json({ ingredients: [], error: e instanceof Error ? e.message : 'Failed' });
+  }
 }
 
 export async function POST(request: Request) {
-  const session = await getSession();
-  if (!session || !['manager', 'admin'].includes(session.role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  try {
+    const { user } = await getRequestAuth(request);
+    if (!can(user?.role, 'inventory:manage')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const body = await request.json();
+    const parsed = ingredientSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+    }
+    const ingredient = await createIngredient(parsed.data);
+    return NextResponse.json({ ingredient }, { status: 201 });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });
   }
-
-  const body = await request.json();
-  const parsed = ingredientSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Validation failed' }, { status: 400 });
-  }
-
-  const ingredient = createIngredient(parsed.data);
-  return NextResponse.json({ ingredient }, { status: 201 });
 }

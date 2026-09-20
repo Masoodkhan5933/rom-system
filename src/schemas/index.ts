@@ -89,7 +89,7 @@ export const menuItemSchema = z.object({
   subcategoryId: z.string().optional(),
   name: z.string().min(2),
   description: z.string().min(10),
-  image: z.string().url(),
+  image: z.string().url().or(z.literal('')),
   basePrice: z.number().int().min(0),
   isAvailable: z.boolean(),
   isPopular: z.boolean(),

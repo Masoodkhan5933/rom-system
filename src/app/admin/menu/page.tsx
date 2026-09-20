@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { formatPrice } from '@/lib/config';
+import { ImageUploadField } from '@/components/shared/ImageUploadField';
 import type { MenuCategory, MenuItem } from '@/types';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
@@ -25,7 +26,7 @@ import { Plus, Pencil, Trash2 } from 'lucide-react';
 const emptyForm = {
   name: '',
   description: '',
-  image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop',
+  image: '',
   basePrice: 999,
   categoryId: '',
   prepTimeMinutes: 15,
@@ -82,6 +83,10 @@ export default function AdminMenuPage() {
   };
 
   const save = async () => {
+    if (!form.image) {
+      toast.error('Please upload an image or paste an image URL');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -159,13 +164,12 @@ export default function AdminMenuPage() {
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                 />
               </div>
-              <div>
-                <Label>Image URL</Label>
-                <Input
-                  value={form.image}
-                  onChange={(e) => setForm({ ...form, image: e.target.value })}
-                />
-              </div>
+              <ImageUploadField
+                label="Dish image"
+                folder="menu"
+                value={form.image}
+                onChange={(image) => setForm({ ...form, image })}
+              />
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label>Price (cents)</Label>

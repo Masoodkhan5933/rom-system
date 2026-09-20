@@ -43,6 +43,53 @@ On failure: `data` is `null`, `error` is a string, HTTP status is non-2xx.
 | PATCH | `/menu/:id` | Manager+ |
 | DELETE | `/menu/:id` | Manager+ |
 
+## Image upload (Supabase Storage)
+
+Upload an image file; response includes a **public URL** to store on `menu_items.image` (or categories).
+
+| Method | Path | Auth | Body |
+|--------|------|------|------|
+| POST | `/upload` | Manager+ Bearer token | `multipart/form-data`: `file` (required), `folder` optional (`menu` \| `categories` \| `misc`) |
+
+**Limits:** JPEG / PNG / WebP / GIF, max **5 MB**. Bucket: `menu-images` (public).
+
+### Example (RN / fetch)
+
+```ts
+const form = new FormData();
+form.append('file', {
+  uri: imageUri,
+  name: 'dish.jpg',
+  type: 'image/jpeg',
+} as any);
+form.append('folder', 'menu');
+
+const res = await fetch(`${BASE}/api/v1/upload`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${accessToken}` },
+  body: form,
+});
+const json = await res.json();
+// json.data.url  → save on menu item
+```
+
+Envelope success:
+
+```json
+{
+  "data": {
+    "path": "menu/<uuid>.jpg",
+    "url": "https://<project>.supabase.co/storage/v1/object/public/menu-images/menu/<uuid>.jpg",
+    "contentType": "image/jpeg",
+    "size": 123456
+  },
+  "error": null,
+  "meta": {}
+}
+```
+
+Web admin can also use `POST /api/upload` (cookie session, same form fields, flat `{ url, path }` response).
+
 ## Orders & checkout
 
 | Method | Path | Notes |

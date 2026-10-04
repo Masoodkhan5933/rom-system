@@ -13,7 +13,7 @@ export default function TermsPage() {
         <p>Last updated: {new Date().toLocaleDateString()}</p>
         <p>By using {siteConfig.name}&apos;s platform, you agree to these terms of service.</p>
         <h2>Orders and Payments</h2>
-        <p>All orders are subject to availability. Prices are displayed in USD and include applicable taxes. Payment is processed at the time of order placement unless cash on delivery is selected.</p>
+        <p>All orders are subject to availability. Prices are displayed in Pakistani Rupees (Rs.) and include applicable taxes. Payment is processed at the time of order placement unless cash on delivery is selected.</p>
         <h2>Cancellations and Refunds</h2>
         <p>Orders may be cancelled before preparation begins. Refunds for card payments are processed within 5-10 business days.</p>
         <h2>Account Responsibilities</h2>

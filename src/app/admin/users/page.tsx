@@ -199,7 +199,9 @@ export default function AdminUsersPage() {
                   </Select>
                 </td>
                 <td className="p-4">
-                  <Badge variant="secondary">${(user.walletBalance / 100).toFixed(2)}</Badge>
+                  <Badge variant="secondary">
+                    Rs. {Math.round(user.walletBalance / 100).toLocaleString('en-PK')}
+                  </Badge>
                 </td>
                 <td className="p-4">
                   <Button size="icon" variant="ghost" onClick={() => remove(user.id)}>

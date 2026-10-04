@@ -57,11 +57,12 @@ export default function CartPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'validate-coupon', code: couponInput, subtotal }),
     });
-    if (res.ok) {
-      const data = await res.json();
-      const disc = data.coupon.discountType === 'percentage'
-        ? Math.round(subtotal * (data.coupon.discountValue / 100))
-        : data.coupon.discountValue;
+    const data = await res.json();
+    if (res.ok && data.valid && data.coupon) {
+      const disc =
+        data.coupon.discountType === 'percentage'
+          ? Math.round(subtotal * (data.coupon.discountValue / 100))
+          : data.coupon.discountValue;
       setDiscount(disc);
       setCoupon(couponInput);
       toast.success('Coupon applied!');

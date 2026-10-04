@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useCallback, type ReactNode } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, hasSupabaseConfig } from '@/lib/supabase/client';
 import { useAuthStore } from '@/stores/auth-store';
 import type { SessionUser, UserRole } from '@/types';
 import { roleHome } from '@/lib/rbac/permissions';
@@ -44,14 +44,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh();
-    const supabase = createClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      refresh();
-    });
-    return () => subscription.unsubscribe();
-  }, [refresh]);
+    if (!hasSupabaseConfig()) return;
+    try {
+      const supabase = createClient();
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') {
+          clearUser();
+          return;
+        }
+        refresh();
+      });
+      return () => subscription.unsubscribe();
+    } catch {
+      /* env misconfigured */
+    }
+  }, [refresh, clearUser]);
 
   const login = async (email: string, password: string) => {
     const res = await fetch('/api/auth/login', {
@@ -67,8 +76,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      /* continue clearing local state */
+    }
+    try {
+      if (hasSupabaseConfig()) {
+        await createClient().auth.signOut();
+      }
+    } catch {
+      /* ignore */
+    }
     clearUser();
+    if (typeof window !== 'undefined') {
+      window.location.href = '/login';
+    }
   };
 
   return (

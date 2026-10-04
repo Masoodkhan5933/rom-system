@@ -191,17 +191,17 @@ CREATE TABLE public.favorites (
 CREATE TABLE public.restaurant_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   name TEXT NOT NULL DEFAULT 'Savora',
-  tagline TEXT NOT NULL DEFAULT 'Modern Restaurant Order Management',
-  email TEXT NOT NULL DEFAULT 'hello@savora.com',
-  support_email TEXT NOT NULL DEFAULT 'orders@savora.com',
-  phone TEXT NOT NULL DEFAULT '+1 (555) 123-4567',
-  address TEXT NOT NULL DEFAULT '123 Culinary Avenue, Food District, NY 10001',
-  currency TEXT NOT NULL DEFAULT 'usd',
-  currency_symbol TEXT NOT NULL DEFAULT '$',
-  tax_rate NUMERIC(6, 4) NOT NULL DEFAULT 0.08,
-  delivery_fee INTEGER NOT NULL DEFAULT 499,
-  free_delivery_threshold INTEGER NOT NULL DEFAULT 3500,
-  opening_hours TEXT NOT NULL DEFAULT 'Mon–Sun: 10:00 AM – 11:00 PM',
+  tagline TEXT NOT NULL DEFAULT 'Authentic Pakistani Cuisine',
+  email TEXT NOT NULL DEFAULT 'hello@savora.pk',
+  support_email TEXT NOT NULL DEFAULT 'orders@savora.pk',
+  phone TEXT NOT NULL DEFAULT '+92 300 1234567',
+  address TEXT NOT NULL DEFAULT '12 Jinnah Avenue, Blue Area, Islamabad',
+  currency TEXT NOT NULL DEFAULT 'pkr',
+  currency_symbol TEXT NOT NULL DEFAULT 'Rs.',
+  tax_rate NUMERIC(6, 4) NOT NULL DEFAULT 0.05,
+  delivery_fee INTEGER NOT NULL DEFAULT 15000,
+  free_delivery_threshold INTEGER NOT NULL DEFAULT 250000,
+  opening_hours TEXT NOT NULL DEFAULT 'Mon–Sun: 11:00 AM – 11:00 PM',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

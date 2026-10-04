@@ -44,7 +44,10 @@ export default function AdminDashboard() {
               <LineChart data={analytics.revenueTrend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.9 0 0)" />
                 <XAxis dataKey="date" tick={{ fontSize: 12 }} tickFormatter={(v) => v.slice(5)} />
-                <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${v / 100}`} />
+                <YAxis
+                  tick={{ fontSize: 12 }}
+                  tickFormatter={(v) => `Rs. ${Math.round(Number(v) / 100)}`}
+                />
                 <Tooltip formatter={(v) => formatPrice(Number(v))} />
                 <Line type="monotone" dataKey="revenue" stroke="#7C3AED" strokeWidth={2} dot={false} />
               </LineChart>

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       if (!stripe) return apiError('Stripe is not configured', 503);
       const intent = await stripe.paymentIntents.create({
         amount,
-        currency: 'usd',
+        currency: 'pkr',
         automatic_payment_methods: { enabled: true },
         metadata: { userId: user?.id ?? 'guest' },
       });

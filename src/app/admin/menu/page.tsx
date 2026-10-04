@@ -17,17 +17,21 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { formatPrice } from '@/lib/config';
+import { formatPrice, paisaToRupees, rupeesToPaisa } from '@/lib/config';
 import { ImageUploadField } from '@/components/shared/ImageUploadField';
 import type { MenuCategory, MenuItem } from '@/types';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
+const DEFAULT_IMAGE =
+  'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=400&h=300&fit=crop';
+
 const emptyForm = {
   name: '',
   description: '',
   image: '',
-  basePrice: 999,
+  /** UI value in whole Pakistani Rupees */
+  priceRupees: 450,
   categoryId: '',
   prepTimeMinutes: 15,
   isAvailable: true,
@@ -71,7 +75,7 @@ export default function AdminMenuPage() {
       name: item.name,
       description: item.description,
       image: item.image,
-      basePrice: item.basePrice,
+      priceRupees: paisaToRupees(item.basePrice),
       categoryId: item.categoryId,
       prepTimeMinutes: item.prepTimeMinutes,
       isAvailable: item.isAvailable,
@@ -83,14 +87,34 @@ export default function AdminMenuPage() {
   };
 
   const save = async () => {
-    if (!form.image) {
-      toast.error('Please upload an image or paste an image URL');
+    if (!form.name.trim()) {
+      toast.error('Item name is required');
+      return;
+    }
+    if (form.description.trim().length < 10) {
+      toast.error('Description must be at least 10 characters');
+      return;
+    }
+    if (!form.categoryId) {
+      toast.error('Please select a category');
+      return;
+    }
+    if (!form.priceRupees || form.priceRupees < 1) {
+      toast.error('Enter a valid price in Rs.');
       return;
     }
     setSaving(true);
     try {
       const payload = {
-        ...form,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        image: form.image.trim() || DEFAULT_IMAGE,
+        basePrice: rupeesToPaisa(form.priceRupees),
+        categoryId: form.categoryId,
+        prepTimeMinutes: form.prepTimeMinutes,
+        isAvailable: form.isAvailable,
+        isPopular: form.isPopular,
+        isFeatured: form.isFeatured,
         tags: form.tags
           .split(',')
           .map((t) => t.trim())
@@ -104,7 +128,7 @@ export default function AdminMenuPage() {
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(data.error || 'Failed to save menu item');
       toast.success(editing ? 'Item updated' : 'Item created');
       setOpen(false);
       load();
@@ -172,11 +196,12 @@ export default function AdminMenuPage() {
               />
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>Price (cents)</Label>
+                  <Label>Price (Rs.)</Label>
                   <Input
                     type="number"
-                    value={form.basePrice}
-                    onChange={(e) => setForm({ ...form, basePrice: Number(e.target.value) })}
+                    min={1}
+                    value={form.priceRupees}
+                    onChange={(e) => setForm({ ...form, priceRupees: Number(e.target.value) })}
                   />
                 </div>
                 <div>
@@ -212,6 +237,7 @@ export default function AdminMenuPage() {
                 />
               </div>
               <Button
+                type="button"
                 onClick={save}
                 disabled={saving}
                 className="w-full bg-gradient-to-r from-violet-600 to-indigo-600"

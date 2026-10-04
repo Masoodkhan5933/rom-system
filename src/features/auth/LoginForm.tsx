@@ -12,11 +12,28 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import type { UserRole } from '@/types';
 
 interface AuthFormProps {
   redirectTo?: string;
   portal?: 'customer' | 'staff' | 'kitchen' | 'admin';
 }
+
+const portalAllowedRoles: Record<NonNullable<AuthFormProps['portal']>, UserRole[]> = {
+  customer: ['customer'],
+  staff: ['waiter', 'manager', 'admin', 'superadmin'],
+  kitchen: ['kitchen', 'manager', 'admin', 'superadmin'],
+  admin: ['manager', 'admin', 'superadmin'],
+};
+
+const roleRedirects: Record<UserRole, string> = {
+  customer: '/dashboard',
+  waiter: '/staff',
+  kitchen: '/kitchen',
+  manager: '/admin',
+  admin: '/admin',
+  superadmin: '/admin',
+};
 
 export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
   const router = useRouter();
@@ -33,18 +50,22 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
     setLoading(true);
     try {
       const user = await login(data.email, data.password);
+      const allowed = portalAllowedRoles[portal];
+      if (!allowed.includes(user.role)) {
+        toast.error(
+          portal === 'staff'
+            ? 'This account is not authorized for the staff/waiter portal.'
+            : `This account cannot access the ${portal} portal.`,
+        );
+        await fetch('/api/auth/logout', { method: 'POST' });
+        return;
+      }
       toast.success('Welcome back!');
-      const roleRedirects: Record<string, string> = {
-        customer: '/dashboard',
-        waiter: '/staff',
-        kitchen: '/kitchen',
-        manager: '/admin',
-        admin: '/admin',
-        superadmin: '/admin',
-      };
-      router.push(redirectTo ?? roleRedirects[user.role] ?? '/dashboard');
+      const target = redirectTo ?? roleRedirects[user.role] ?? '/dashboard';
+      router.push(target);
+      router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Login failed');
+      toast.error(err instanceof Error ? err.message : 'Invalid email or password');
     } finally {
       setLoading(false);
     }
@@ -63,7 +84,12 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
         <CardTitle className="text-2xl">{portalTitles[portal]}</CardTitle>
         <CardDescription>
           {portal === 'customer' ? (
-            <>Don&apos;t have an account? <Link href="/signup" className="text-violet-600 hover:underline">Sign up</Link></>
+            <>
+              Don&apos;t have an account?{' '}
+              <Link href="/signup" className="text-violet-600 hover:underline">
+                Sign up
+              </Link>
+            </>
           ) : (
             'Enter your staff credentials'
           )}
@@ -84,7 +110,9 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
               </Link>
             </div>
             <Input id="password" type="password" {...register('password')} />
-            {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+            {errors.password && (
+              <p className="text-sm text-destructive">{errors.password.message}</p>
+            )}
           </div>
           <Button
             type="submit"
@@ -95,7 +123,15 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
           </Button>
         </form>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Demo: {portal === 'admin' ? 'admin@demo.com' : portal === 'staff' ? 'waiter@demo.com' : portal === 'kitchen' ? 'kitchen@demo.com' : 'customer@demo.com'} / Demo1234!
+          Demo:{' '}
+          {portal === 'admin'
+            ? 'admin@demo.com'
+            : portal === 'staff'
+              ? 'waiter@demo.com'
+              : portal === 'kitchen'
+                ? 'kitchen@demo.com'
+                : 'customer@demo.com'}{' '}
+          / Demo1234!
         </p>
       </CardContent>
     </Card>

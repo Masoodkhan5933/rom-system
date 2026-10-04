@@ -1,8 +1,8 @@
 /**
- * Creates demo auth users + assigns roles.
+ * Creates demo auth users + assigns roles (Pakistani names).
  * Requires NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in env.
  *
- * Usage: node --env-file=.env.local scripts/seed-demo-users.mjs
+ * Usage: npm run seed:users
  */
 import { createClient } from '@supabase/supabase-js';
 
@@ -21,18 +21,48 @@ const supabase = createClient(url, key, {
 const DEMO_PASSWORD = 'Demo1234!';
 
 const users = [
-  { email: 'superadmin@demo.com', first_name: 'Sam', last_name: 'Super', role: 'superadmin', phone: '+1 555-0100' },
-  { email: 'admin@demo.com', first_name: 'Sarah', last_name: 'Williams', role: 'admin', phone: '+1 555-0104' },
-  { email: 'manager@demo.com', first_name: 'David', last_name: 'Brown', role: 'manager', phone: '+1 555-0105' },
-  { email: 'waiter@demo.com', first_name: 'Maria', last_name: 'Garcia', role: 'waiter', phone: '+1 555-0102' },
-  { email: 'kitchen@demo.com', first_name: 'James', last_name: 'Chen', role: 'kitchen', phone: '+1 555-0103' },
+  {
+    email: 'superadmin@demo.com',
+    first_name: 'Hassan',
+    last_name: 'Raza',
+    role: 'superadmin',
+    phone: '+92 300 1000001',
+  },
+  {
+    email: 'admin@demo.com',
+    first_name: 'Ayesha',
+    last_name: 'Khan',
+    role: 'admin',
+    phone: '+92 300 1000002',
+  },
+  {
+    email: 'manager@demo.com',
+    first_name: 'Usman',
+    last_name: 'Ahmad',
+    role: 'manager',
+    phone: '+92 300 1000003',
+  },
+  {
+    email: 'waiter@demo.com',
+    first_name: 'Ali',
+    last_name: 'Khan',
+    role: 'waiter',
+    phone: '+92 300 1000004',
+  },
+  {
+    email: 'kitchen@demo.com',
+    first_name: 'Hamza',
+    last_name: 'Malik',
+    role: 'kitchen',
+    phone: '+92 300 1000005',
+  },
   {
     email: 'customer@demo.com',
-    first_name: 'Alex',
-    last_name: 'Johnson',
+    first_name: 'Muhammad',
+    last_name: 'Ahmed',
     role: 'customer',
-    phone: '+1 555-0101',
-    wallet: 2500,
+    phone: '+92 300 1000006',
+    wallet: 500000,
   },
 ];
 
@@ -75,7 +105,7 @@ for (const u of users) {
     .eq('id', userId);
 
   if (profileError) console.error('Profile update failed', u.email, profileError.message);
-  else console.log('Role set', u.email, '->', u.role);
+  else console.log('Role set', u.email, '->', u.role, `(${u.first_name} ${u.last_name})`);
 }
 
 console.log('\nAll demo passwords:', DEMO_PASSWORD);

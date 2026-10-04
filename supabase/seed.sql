@@ -1,34 +1,58 @@
--- Seed catalog + tables + coupons (run AFTER creating demo auth users via scripts/seed-demo-users.mjs)
--- Safe to re-run for empty catalog tables
+-- Seed catalog for Pakistani restaurant (PKR prices in paisa: 1 Rs = 100)
+-- Run AFTER migrations. Safe upserts where possible.
 
-INSERT INTO public.restaurant_settings (id, name, tagline, email, support_email, phone, address)
+INSERT INTO public.restaurant_settings (
+  id, name, tagline, email, support_email, phone, address,
+  currency, currency_symbol, tax_rate, delivery_fee, free_delivery_threshold, opening_hours
+)
 VALUES (
   1,
   'Savora',
-  'Modern Restaurant Order Management',
-  'hello@savora.com',
-  'orders@savora.com',
-  '+1 (555) 123-4567',
-  '123 Culinary Avenue, Food District, NY 10001'
+  'Authentic Pakistani Cuisine',
+  'hello@savora.pk',
+  'orders@savora.pk',
+  '+92 300 1234567',
+  '12 Jinnah Avenue, Blue Area, Islamabad',
+  'pkr',
+  'Rs.',
+  0.05,
+  15000,
+  250000,
+  'Mon–Sun: 11:00 AM – 11:00 PM'
 )
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
+  tagline = EXCLUDED.tagline,
+  email = EXCLUDED.email,
+  support_email = EXCLUDED.support_email,
+  phone = EXCLUDED.phone,
+  address = EXCLUDED.address,
+  currency = EXCLUDED.currency,
+  currency_symbol = EXCLUDED.currency_symbol,
+  tax_rate = EXCLUDED.tax_rate,
+  delivery_fee = EXCLUDED.delivery_fee,
+  free_delivery_threshold = EXCLUDED.free_delivery_threshold,
+  opening_hours = EXCLUDED.opening_hours,
   updated_at = NOW();
 
--- Categories (fixed UUIDs for seed references)
 INSERT INTO public.categories (id, name, description, image, sort_order, subcategories) VALUES
-  ('11111111-1111-1111-1111-111111111101', 'Starters', 'Begin your meal with our signature appetizers',
-   'https://images.unsplash.com/photo-1541014742521-403175a6c0d2?w=400&h=300&fit=crop', 1,
-   '[{"id":"sub-1","name":"Soups"},{"id":"sub-2","name":"Salads"}]'::jsonb),
-  ('11111111-1111-1111-1111-111111111102', 'Mains', 'Hearty main courses crafted by our chefs',
-   'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 2,
-   '[{"id":"sub-3","name":"Grills"},{"id":"sub-4","name":"Pasta"},{"id":"sub-5","name":"Seafood"}]'::jsonb),
-  ('11111111-1111-1111-1111-111111111103', 'Desserts', 'Sweet endings to perfect your dining experience',
-   'https://images.unsplash.com/photo-1551024506-0bccd828d307?w=400&h=300&fit=crop', 3, '[]'::jsonb),
-  ('11111111-1111-1111-1111-111111111104', 'Beverages', 'Refreshing drinks and specialty coffees',
-   'https://images.unsplash.com/photo-1546173159-315724a31696?w=400&h=300&fit=crop', 4,
+  ('11111111-1111-1111-1111-111111111101', 'Starters', 'Traditional Pakistani appetizers and soups',
+   'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=400&h=300&fit=crop', 1,
+   '[{"id":"sub-1","name":"Soups"},{"id":"sub-2","name":"Kebabs"}]'::jsonb),
+  ('11111111-1111-1111-1111-111111111102', 'Mains', 'Biryani, karahi, and grilled specialties',
+   'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=400&h=300&fit=crop', 2,
+   '[{"id":"sub-3","name":"BBQ"},{"id":"sub-4","name":"Biryani"},{"id":"sub-5","name":"Karahi"}]'::jsonb),
+  ('11111111-1111-1111-1111-111111111103', 'Desserts', 'Classic mithai and sweet endings',
+   'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=400&h=300&fit=crop', 3, '[]'::jsonb),
+  ('11111111-1111-1111-1111-111111111104', 'Beverages', 'Chai, lassi, and refreshing drinks',
+   'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=400&h=300&fit=crop', 4,
    '[{"id":"sub-6","name":"Hot Drinks"},{"id":"sub-7","name":"Cold Drinks"}]'::jsonb)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  description = EXCLUDED.description,
+  image = EXCLUDED.image,
+  sort_order = EXCLUDED.sort_order,
+  subcategories = EXCLUDED.subcategories;
 
 INSERT INTO public.menu_items (
   id, category_id, subcategory_id, name, description, image, base_price, sizes, addons,
@@ -37,102 +61,124 @@ INSERT INTO public.menu_items (
 (
   '22222222-2222-2222-2222-222222222201',
   '11111111-1111-1111-1111-111111111101', 'sub-1',
-  'Truffle Mushroom Soup',
-  'Creamy wild mushroom soup with truffle oil and fresh herbs',
+  'Chicken Corn Soup',
+  'Creamy Pakistani-style chicken corn soup served hot with green chilli sauce',
   'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&h=300&fit=crop',
-  899,
-  '[{"id":"size-s","name":"Regular","priceModifier":0},{"id":"size-l","name":"Large","priceModifier":300}]'::jsonb,
-  '[{"id":"addon-1","name":"Garlic Bread","price":299}]'::jsonb,
-  TRUE, TRUE, TRUE, 12, ARRAY['vegetarian','gluten-free-option'], NULL
+  35000,
+  '[{"id":"size-s","name":"Regular","priceModifier":0},{"id":"size-l","name":"Large","priceModifier":15000}]'::jsonb,
+  '[{"id":"addon-1","name":"Extra Naan","price":5000}]'::jsonb,
+  TRUE, TRUE, TRUE, 12, ARRAY['soup','starter'], NULL
 ),
 (
   '22222222-2222-2222-2222-222222222202',
   '11111111-1111-1111-1111-111111111101', 'sub-2',
-  'Mediterranean Salad',
-  'Mixed greens, feta, olives, cherry tomatoes with lemon vinaigrette',
-  'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop',
-  1099, '[]'::jsonb,
-  '[{"id":"addon-2","name":"Grilled Chicken","price":499},{"id":"addon-3","name":"Avocado","price":199}]'::jsonb,
-  TRUE, FALSE, FALSE, 8, ARRAY['healthy','vegetarian'], NULL
+  'Seekh Kebab',
+  'Minced beef kebabs grilled with traditional spices, served with chutney',
+  'https://images.unsplash.com/photo-1603360946369-dc9bb6258143?w=400&h=300&fit=crop',
+  65000, '[]'::jsonb,
+  '[{"id":"addon-2","name":"Mint Raita","price":8000},{"id":"addon-3","name":"Salad","price":10000}]'::jsonb,
+  TRUE, TRUE, FALSE, 18, ARRAY['bbq','starter'], NULL
 ),
 (
   '22222222-2222-2222-2222-222222222203',
   '11111111-1111-1111-1111-111111111102', 'sub-3',
-  'Wagyu Ribeye Steak',
-  'Premium A5 wagyu ribeye with roasted vegetables and red wine jus',
-  'https://images.unsplash.com/photo-1600891964092-4316c288032e?w=400&h=300&fit=crop',
-  4599,
-  '[{"id":"size-8oz","name":"8 oz","priceModifier":0},{"id":"size-12oz","name":"12 oz","priceModifier":1500}]'::jsonb,
-  '[{"id":"addon-4","name":"Truffle Butter","price":399},{"id":"addon-5","name":"Side of Fries","price":499}]'::jsonb,
-  TRUE, TRUE, TRUE, 25, ARRAY['signature','premium'], 10
+  'Chicken Tikka',
+  'Charcoal-grilled chicken tikka marinated in yogurt and spices',
+  'https://images.unsplash.com/photo-1599487488170-d11ec9c172f2?w=400&h=300&fit=crop',
+  95000,
+  '[{"id":"size-half","name":"Half","priceModifier":0},{"id":"size-full","name":"Full","priceModifier":80000}]'::jsonb,
+  '[{"id":"addon-4","name":"Extra Naan","price":5000},{"id":"addon-5","name":"Chilli Sauce","price":3000}]'::jsonb,
+  TRUE, TRUE, TRUE, 25, ARRAY['bbq','signature'], 10
 ),
 (
   '22222222-2222-2222-2222-222222222204',
   '11111111-1111-1111-1111-111111111102', 'sub-4',
-  'Lobster Linguine',
-  'Fresh lobster tail with handmade linguine in saffron cream sauce',
+  'Chicken Biryani',
+  'Aromatic basmati rice layered with spiced chicken, served with raita',
   'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=400&h=300&fit=crop',
-  3299, '[]'::jsonb,
-  '[{"id":"addon-6","name":"Extra Lobster","price":1299}]'::jsonb,
-  TRUE, TRUE, TRUE, 22, ARRAY['seafood','signature'], NULL
+  45000, '[]'::jsonb,
+  '[{"id":"addon-6","name":"Extra Raita","price":8000}]'::jsonb,
+  TRUE, TRUE, TRUE, 30, ARRAY['biryani','rice'], NULL
 ),
 (
   '22222222-2222-2222-2222-222222222205',
   '11111111-1111-1111-1111-111111111102', 'sub-5',
-  'Pan-Seared Salmon',
-  'Atlantic salmon with asparagus, lemon butter, and capers',
-  'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=400&h=300&fit=crop',
-  2799, '[]'::jsonb, '[]'::jsonb,
-  TRUE, FALSE, FALSE, 18, ARRAY['healthy','seafood'], NULL
+  'Mutton Karahi',
+  'Traditional mutton karahi cooked in a wok with tomatoes, ginger, and green chillies',
+  'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=400&h=300&fit=crop',
+  180000, '[]'::jsonb, '[]'::jsonb,
+  TRUE, TRUE, FALSE, 40, ARRAY['karahi','mutton'], NULL
 ),
 (
   '22222222-2222-2222-2222-222222222206',
   '11111111-1111-1111-1111-111111111103', NULL,
-  'Dark Chocolate Lava Cake',
-  'Warm chocolate cake with molten center, vanilla bean ice cream',
-  'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=400&h=300&fit=crop',
-  999, '[]'::jsonb,
-  '[{"id":"addon-7","name":"Extra Ice Cream","price":299}]'::jsonb,
-  TRUE, TRUE, FALSE, 15, ARRAY['dessert','signature'], NULL
+  'Gulab Jamun',
+  'Soft milk-solid dumplings soaked in fragrant sugar syrup',
+  'https://images.unsplash.com/photo-1666190092159-755abbf348a0?w=400&h=300&fit=crop',
+  25000, '[]'::jsonb,
+  '[{"id":"addon-7","name":"Extra Scoop Ice Cream","price":15000}]'::jsonb,
+  TRUE, TRUE, FALSE, 10, ARRAY['dessert','mithai'], NULL
 ),
 (
   '22222222-2222-2222-2222-222222222207',
   '11111111-1111-1111-1111-111111111104', 'sub-6',
-  'Artisan Latte',
-  'Double shot espresso with steamed oat milk and latte art',
-  'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400&h=300&fit=crop',
-  549,
-  '[{"id":"size-sm","name":"Small","priceModifier":0},{"id":"size-md","name":"Medium","priceModifier":100},{"id":"size-lg","name":"Large","priceModifier":200}]'::jsonb,
-  '[{"id":"addon-8","name":"Extra Shot","price":150},{"id":"addon-9","name":"Vanilla Syrup","price":75}]'::jsonb,
-  TRUE, FALSE, FALSE, 5, ARRAY['coffee','hot'], NULL
+  'Karak Chai',
+  'Strong Pakistani-style milky tea boiled with cardamom',
+  'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=400&h=300&fit=crop',
+  12000,
+  '[{"id":"size-sm","name":"Cup","priceModifier":0},{"id":"size-md","name":"Cutting","priceModifier":5000},{"id":"size-lg","name":"Doodh Patti","priceModifier":10000}]'::jsonb,
+  '[{"id":"addon-8","name":"Extra Sugar","price":0},{"id":"addon-9","name":"Paratha","price":8000}]'::jsonb,
+  TRUE, TRUE, FALSE, 8, ARRAY['chai','hot'], NULL
 ),
 (
   '22222222-2222-2222-2222-222222222208',
   '11111111-1111-1111-1111-111111111104', 'sub-7',
-  'Fresh Berry Smoothie',
-  'Blend of strawberries, blueberries, banana, and Greek yogurt',
-  'https://images.unsplash.com/photo-1505252585467-126954ef3521?w=400&h=300&fit=crop',
-  699, '[]'::jsonb,
-  '[{"id":"addon-10","name":"Protein Boost","price":199}]'::jsonb,
-  TRUE, FALSE, TRUE, 5, ARRAY['healthy','cold'], NULL
+  'Mango Lassi',
+  'Chilled yogurt drink blended with ripe mango pulp',
+  'https://images.unsplash.com/photo-1527661591475-527312dd65f5?w=400&h=300&fit=crop',
+  22000, '[]'::jsonb,
+  '[{"id":"addon-10","name":"Extra Sweet","price":3000}]'::jsonb,
+  TRUE, FALSE, TRUE, 5, ARRAY['lassi','cold'], NULL
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  category_id = EXCLUDED.category_id,
+  subcategory_id = EXCLUDED.subcategory_id,
+  name = EXCLUDED.name,
+  description = EXCLUDED.description,
+  image = EXCLUDED.image,
+  base_price = EXCLUDED.base_price,
+  sizes = EXCLUDED.sizes,
+  addons = EXCLUDED.addons,
+  is_available = EXCLUDED.is_available,
+  is_popular = EXCLUDED.is_popular,
+  is_featured = EXCLUDED.is_featured,
+  prep_time_minutes = EXCLUDED.prep_time_minutes,
+  tags = EXCLUDED.tags,
+  discount_percent = EXCLUDED.discount_percent,
+  updated_at = NOW();
 
+DELETE FROM public.ingredients;
 INSERT INTO public.ingredients (name, unit, quantity, min_stock, expiry_date, supplier) VALUES
-  ('Atlantic Salmon', 'kg', 12, 5, '2026-12-15', 'Ocean Fresh Co.'),
-  ('Wagyu Beef', 'kg', 3, 5, '2026-12-12', 'Premium Meats Ltd.'),
-  ('Fresh Lobster', 'pcs', 8, 4, '2026-12-10', 'Harbor Seafood'),
-  ('Truffle Oil', 'ml', 500, 100, NULL, 'Gourmet Imports'),
-  ('Dark Chocolate', 'kg', 15, 3, NULL, 'Cocoa Masters'),
-  ('Espresso Beans', 'kg', 2, 5, NULL, 'Artisan Roasters'),
-  ('Mixed Greens', 'kg', 6, 3, '2026-12-11', 'Farm Direct'),
-  ('Fresh Berries', 'kg', 4, 2, '2026-12-09', 'Berry Farms');
+  ('Chicken', 'kg', 25, 8, '2026-12-20', 'Lahore Fresh Poultry'),
+  ('Mutton', 'kg', 12, 5, '2026-12-18', 'Sadiq Meat Traders'),
+  ('Basmati Rice', 'kg', 40, 10, NULL, 'Rehman Rice Mills'),
+  ('Ghee', 'kg', 8, 3, NULL, 'Desi Dairy Co.'),
+  ('Yogurt', 'kg', 15, 5, '2026-12-12', 'Nurpur Dairy'),
+  ('Tea Leaves', 'kg', 4, 2, NULL, 'Tapal Distributors'),
+  ('Tomatoes', 'kg', 20, 6, '2026-12-10', 'Local Sabzi Mandi'),
+  ('Green Chillies', 'kg', 5, 2, '2026-12-09', 'Local Sabzi Mandi');
 
 INSERT INTO public.coupons (code, description, discount_type, discount_value, min_order_amount, max_uses, used_count, is_active, expires_at) VALUES
-  ('WELCOME20', '20% off your first order', 'percentage', 20, 1500, 1000, 45, TRUE, '2026-12-31'),
-  ('SAVE10', '$10 off orders over $50', 'fixed', 1000, 5000, 500, 120, TRUE, NULL),
-  ('FREESHIP', 'Free delivery on any order', 'fixed', 499, 2000, 200, 78, TRUE, '2026-09-30')
-ON CONFLICT (code) DO NOTHING;
+  ('WELCOME20', '20% off your first order', 'percentage', 20, 100000, 1000, 45, TRUE, '2026-12-31'),
+  ('SAVE200', 'Rs. 200 off orders over Rs. 2,000', 'fixed', 20000, 200000, 500, 120, TRUE, NULL),
+  ('FREEDEL', 'Free delivery on any order', 'fixed', 15000, 80000, 200, 78, TRUE, '2026-12-31')
+ON CONFLICT (code) DO UPDATE SET
+  description = EXCLUDED.description,
+  discount_type = EXCLUDED.discount_type,
+  discount_value = EXCLUDED.discount_value,
+  min_order_amount = EXCLUDED.min_order_amount,
+  is_active = EXCLUDED.is_active,
+  expires_at = EXCLUDED.expires_at;
 
 INSERT INTO public.restaurant_tables (number, seats, status)
 SELECT g, CASE WHEN g % 3 = 0 THEN 6 ELSE 4 END, 'available'::public.table_status

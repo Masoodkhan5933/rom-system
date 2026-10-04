@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { formatPrice } from '@/lib/config';
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '');
 
@@ -38,30 +38,49 @@ function PaymentForm({ amount, onSuccess }: { amount: number; onSuccess: (piId: 
         disabled={!stripe || loading}
         className="w-full bg-gradient-to-r from-violet-600 to-indigo-600"
       >
-        {loading ? 'Processing...' : `Pay $${(amount / 100).toFixed(2)}`}
+        {loading ? 'Processing...' : `Pay ${formatPrice(amount)}`}
       </Button>
     </div>
   );
 }
 
-export function StripePayment({ amount, metadata, onSuccess }: {
+export function StripePayment({
+  amount,
+  metadata,
+  onSuccess,
+}: {
   amount: number;
   metadata: Record<string, string>;
   onSuccess: (piId: string) => void;
 }) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount, currency: 'usd', metadata }),
+      body: JSON.stringify({ amount, currency: 'pkr', metadata }),
     })
-      .then((r) => r.json())
-      .then((data) => setClientSecret(data.clientSecret));
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error ?? 'Payment init failed');
+        setClientSecret(data.clientSecret);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Payment unavailable'));
   }, [amount, metadata]);
 
-  if (!clientSecret) return <div className="py-8 text-center text-muted-foreground">Loading payment...</div>;
+  if (error) {
+    return (
+      <div className="py-6 text-center text-sm text-muted-foreground">
+        Card payments unavailable ({error}). Please choose Cash or COD.
+      </div>
+    );
+  }
+
+  if (!clientSecret) {
+    return <div className="py-8 text-center text-muted-foreground">Loading payment...</div>;
+  }
 
   return (
     <Elements stripe={stripePromise} options={{ clientSecret }}>

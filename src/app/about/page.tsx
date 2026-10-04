@@ -11,14 +11,16 @@ export default function AboutPage() {
       <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
         <h1 className="text-4xl font-bold">About {siteConfig.name}</h1>
         <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
-          {siteConfig.name} is a modern restaurant experience built around exceptional food,
-          seamless technology, and warm hospitality. Our order management platform connects
-          customers, waitstaff, kitchen teams, and management in one unified system.
+          {siteConfig.name} brings authentic Pakistani cuisine together with a modern order
+          management platform. From karahi and biryani to tikka and chai, we serve favourites
+          for dine-in, takeaway, and delivery across Islamabad.
         </p>
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-          From dine-in to delivery, we ensure every order is accurate, timely, and delicious.
-          Our chefs craft each dish with premium ingredients, and our technology ensures your
-          experience is smooth from order to table.
+          Our system connects customers, waiters, kitchen staff, and managers so every order
+          is accurate and on time — priced clearly in Pakistani Rupees (Rs.).
+        </p>
+        <p className="mt-4 text-muted-foreground">
+          Visit us at {siteConfig.address}. Call {siteConfig.phone}.
         </p>
       </main>
       <MarketingFooter />

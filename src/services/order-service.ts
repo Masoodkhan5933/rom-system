@@ -25,17 +25,17 @@ export async function getSettings(): Promise<RestaurantSettings> {
   if (!data) {
     return {
       name: 'Savora',
-      tagline: 'Modern Restaurant Order Management',
-      email: 'hello@savora.com',
-      supportEmail: 'orders@savora.com',
-      phone: '+1 (555) 123-4567',
-      address: '123 Culinary Avenue, Food District, NY 10001',
-      currency: 'usd',
-      currencySymbol: '$',
-      taxRate: 0.08,
-      deliveryFee: 499,
-      freeDeliveryThreshold: 3500,
-      openingHours: 'Mon–Sun: 10:00 AM – 11:00 PM',
+      tagline: 'Authentic Pakistani Cuisine',
+      email: 'hello@savora.pk',
+      supportEmail: 'orders@savora.pk',
+      phone: '+92 300 1234567',
+      address: '12 Jinnah Avenue, Blue Area, Islamabad',
+      currency: 'pkr',
+      currencySymbol: 'Rs.',
+      taxRate: 0.05,
+      deliveryFee: 15000,
+      freeDeliveryThreshold: 250000,
+      openingHours: 'Mon–Sun: 11:00 AM – 11:00 PM',
     };
   }
   return mapSettings(data);

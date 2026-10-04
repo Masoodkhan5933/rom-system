@@ -28,7 +28,7 @@ export default function AdminReportsPage() {
               <BarChart data={analytics.revenueTrend}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" tickFormatter={(v) => v.slice(5)} />
-                <YAxis tickFormatter={(v) => `$${v / 100}`} />
+                <YAxis tickFormatter={(v) => `Rs. ${Math.round(Number(v) / 100)}`} />
                 <Tooltip formatter={(v) => formatPrice(Number(v))} />
                 <Bar dataKey="revenue" fill="#7C3AED" radius={[6, 6, 0, 0]} />
               </BarChart>

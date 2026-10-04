@@ -28,7 +28,10 @@ export default function AdminCouponsPage() {
             </div>
             <div className="text-right">
               <p className="font-semibold">
-                {coupon.discountType === 'percentage' ? `${coupon.discountValue}%` : `$${coupon.discountValue / 100}`} off
+                {coupon.discountType === 'percentage'
+                  ? `${coupon.discountValue}%`
+                  : `Rs. ${Math.round(coupon.discountValue / 100).toLocaleString('en-PK')}`}{' '}
+                off
               </p>
               <p className="text-xs text-muted-foreground">Used {coupon.usedCount}/{coupon.maxUses}</p>
             </div>

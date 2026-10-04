@@ -6,21 +6,21 @@ import { Card, CardContent } from '@/components/ui/card';
 
 const testimonials = [
   {
-    name: 'Emily Richardson',
-    role: 'Food Blogger',
-    text: 'The truffle mushroom soup is absolutely divine. Best restaurant ordering experience I have had — fast, accurate, and beautifully presented.',
+    name: 'Fatima Ahmed',
+    role: 'Regular Guest',
+    text: 'The chicken biryani tastes just like home. Ordering through the app is quick and the kitchen always gets it right.',
     rating: 5,
   },
   {
-    name: 'Michael Torres',
-    role: 'Regular Customer',
-    text: 'Real-time order tracking is a game changer. I love watching my food go from kitchen to table. The wagyu steak never disappoints.',
+    name: 'Bilal Hussain',
+    role: 'Office Customer',
+    text: 'Best karahi in Blue Area. Real-time order tracking is a game changer for our lunch orders.',
     rating: 5,
   },
   {
-    name: 'Sarah Kim',
-    role: 'Local Guide',
-    text: 'Seamless delivery, incredible flavors, and the app makes reordering my favorites effortless. Savora has become our go-to spot.',
+    name: 'Maryam Ali',
+    role: 'Food Lover',
+    text: 'Seekh kebabs and mango lassi are our family favourites. Delivery is always on time.',
     rating: 5,
   },
 ];

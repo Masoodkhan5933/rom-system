@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import { siteConfig } from '@/lib/config';
+import { formatPrice, siteConfig } from '@/lib/config';
 import type { Order, SessionUser } from '@/types';
 
 function getResend() {
@@ -53,7 +53,7 @@ export async function sendOrderConfirmation(order: Order) {
   const resend = getResend();
   if (!resend) return;
   const itemsList = order.items
-    .map((i) => `<li>${i.quantity}x ${i.name} — $${(i.subtotal / 100).toFixed(2)}</li>`)
+    .map((i) => `<li>${i.quantity}x ${i.name} — ${formatPrice(i.subtotal)}</li>`)
     .join('');
 
   await resend.emails.send({
@@ -64,7 +64,7 @@ export async function sendOrderConfirmation(order: Order) {
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
         <h1 style="color: #6366f1;">Order Confirmed!</h1>
         <p>Hi ${order.customerName}, your order <strong>${order.orderNumber}</strong> has been received.</p>
-        <p><strong>Type:</strong> ${order.type} | <strong>Total:</strong> $${(order.total / 100).toFixed(2)}</p>
+        <p><strong>Type:</strong> ${order.type} | <strong>Total:</strong> ${formatPrice(order.total)}</p>
         <ul>${itemsList}</ul>
         <p>Track your order in real-time on our website.</p>
       </div>
@@ -82,7 +82,7 @@ export async function sendPaymentConfirmation(order: Order) {
     html: `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
         <h1>Payment Confirmed</h1>
-        <p>We've received your payment of <strong>$${(order.total / 100).toFixed(2)}</strong> for order ${order.orderNumber}.</p>
+        <p>We've received your payment of <strong>${formatPrice(order.total)}</strong> for order ${order.orderNumber}.</p>
       </div>
     `,
   });

@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     }
     const intent = await stripe.paymentIntents.create({
       amount,
-      currency: 'usd',
+      currency: 'pkr',
       automatic_payment_methods: { enabled: true },
       metadata: { userId: user?.id ?? 'guest' },
     });

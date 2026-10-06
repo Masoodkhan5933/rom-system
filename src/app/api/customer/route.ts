@@ -43,8 +43,16 @@ export async function POST(request: Request) {
       const favoriteIds = await toggleFavorite(user.id, body.menuItemId);
       return NextResponse.json({ favoriteIds });
     }
-    if (body.action === 'address' || body.label) {
-      const parsed = addressSchema.safeParse(body);
+    if (
+      body.action === 'address' ||
+      body.action === 'add-address' ||
+      body.label ||
+      body.data
+    ) {
+      const raw = body.data && typeof body.data === 'object' ? { ...body.data } : { ...body };
+      delete raw.action;
+      delete raw.data;
+      const parsed = addressSchema.safeParse(raw);
       if (!parsed.success) {
         return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
       }

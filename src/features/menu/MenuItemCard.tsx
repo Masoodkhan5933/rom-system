@@ -45,6 +45,7 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
             src={item.image}
             alt={item.name}
             fill
+            unoptimized
             className="object-cover transition-transform duration-500 group-hover:scale-105"
             sizes="(max-width: 768px) 100vw, 300px"
           />

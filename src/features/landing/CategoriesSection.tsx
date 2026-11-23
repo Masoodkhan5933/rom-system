@@ -32,6 +32,7 @@ export function CategoriesSection({ categories }: { categories: MenuCategory[] }
                     src={cat.image}
                     alt={cat.name}
                     fill
+                    unoptimized
                     className="object-cover transition-transform duration-500 group-hover:scale-110"
                     sizes="300px"
                   />

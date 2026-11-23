@@ -106,7 +106,13 @@ export default function CartPage() {
                 <Card key={key} className="border-white/10 bg-card/60 backdrop-blur-sm">
                   <CardContent className="flex gap-4 p-4">
                     <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl">
-                      <Image src={menuItem.image} alt={menuItem.name} fill className="object-cover" />
+                      <Image
+                        src={menuItem.image}
+                        alt={menuItem.name}
+                        fill
+                        className="object-cover"
+                        unoptimized
+                      />
                     </div>
                     <div className="flex flex-1 flex-col">
                       <div className="flex items-start justify-between">

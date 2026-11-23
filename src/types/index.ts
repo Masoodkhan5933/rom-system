@@ -55,6 +55,15 @@ export interface MenuAddon {
   price: number;
 }
 
+export interface MenuItemRecipeLine {
+  ingredientId: string;
+  quantityPerServing: number;
+  ingredientName?: string;
+  unit?: string;
+  stockOnHand?: number;
+  minStock?: number;
+}
+
 export interface MenuItem {
   id: string;
   categoryId: string;
@@ -71,6 +80,12 @@ export interface MenuItem {
   prepTimeMinutes: number;
   tags: string[];
   discountPercent?: number;
+  /** Linked inventory usage per 1 order of this dish */
+  recipe?: MenuItemRecipeLine[];
+  /** Computed from recipe + stock (ok | low | out) */
+  stockStatus?: 'ok' | 'low' | 'out';
+  /** False when recipe cannot fulfill at least 1 serving */
+  inStock?: boolean;
 }
 
 export interface MenuCategory {
@@ -140,7 +155,10 @@ export interface Order {
 export interface Ingredient {
   id: string;
   name: string;
+  /** Display unit: kg | g | piece | liter | ml */
   unit: string;
+  /** weight | piece | volume */
+  unitKind?: 'weight' | 'piece' | 'volume';
   quantity: number;
   minStock: number;
   expiryDate?: string;

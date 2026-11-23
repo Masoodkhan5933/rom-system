@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Loader2, Upload, Link2 } from 'lucide-react';
+import { Loader2, Upload } from 'lucide-react';
 
 interface ImageUploadFieldProps {
   value: string;
@@ -23,7 +23,6 @@ export function ImageUploadField({
 }: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [mode, setMode] = useState<'upload' | 'url'>('upload');
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -47,65 +46,45 @@ export function ImageUploadField({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
+      <div>
         <Label>{label}</Label>
-        <div className="flex gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === 'upload' ? 'default' : 'outline'}
-            onClick={() => setMode('upload')}
-          >
-            <Upload className="mr-1 h-3.5 w-3.5" /> Upload
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === 'url' ? 'default' : 'outline'}
-            onClick={() => setMode('url')}
-          >
-            <Link2 className="mr-1 h-3.5 w-3.5" /> URL
-          </Button>
-        </div>
-      </div>
-
-      {mode === 'upload' ? (
-        <div className="rounded-xl border border-dashed border-border p-4">
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            className="hidden"
-            onChange={(e) => onFile(e.target.files?.[0])}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...
-              </>
-            ) : (
-              <>
-                <Upload className="mr-2 h-4 w-4" /> Choose image (max 5 MB)
-              </>
-            )}
-          </Button>
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            JPEG, PNG, WebP, or GIF — stored in Supabase Storage
-          </p>
-        </div>
-      ) : (
         <Input
-          placeholder="https://..."
+          className="mt-1"
+          placeholder="Paste image link (https://...)"
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
-      )}
+        <p className="mt-1 text-xs text-muted-foreground">
+          Paste any public image URL, or upload a file below.
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-dashed border-border p-3">
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="hidden"
+          onChange={(e) => onFile(e.target.files?.[0])}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          disabled={uploading}
+          onClick={() => inputRef.current?.click()}
+        >
+          {uploading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...
+            </>
+          ) : (
+            <>
+              <Upload className="mr-2 h-4 w-4" /> Or upload file (optional, max 5 MB)
+            </>
+          )}
+        </Button>
+      </div>
 
       {value ? (
         <div className="relative mx-auto h-32 w-full max-w-xs overflow-hidden rounded-xl border border-white/10">

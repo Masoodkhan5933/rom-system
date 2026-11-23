@@ -45,6 +45,7 @@ export async function POST(request: Request) {
       prepTimeMinutes: body.prepTimeMinutes ?? 15,
       tags: body.tags ?? [],
       discountPercent: body.discountPercent,
+      recipe: body.recipe,
     });
     return NextResponse.json({ item }, { status: 201 });
   } catch (e) {

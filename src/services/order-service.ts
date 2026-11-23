@@ -13,6 +13,12 @@ import type {
 } from '@/types';
 import type { CheckoutInput } from '@/schemas';
 import { getMenuItemById } from '@/services/menu-service';
+import {
+  assertStockForCart,
+  deductInventoryForOrder,
+  restoreInventoryForOrder,
+} from '@/services/inventory-recipe-service';
+import { unitKindFor } from '@/lib/inventory-units';
 
 export async function getSettings(): Promise<RestaurantSettings> {
   const supabase = createAdminClient();
@@ -140,6 +146,10 @@ export async function createOrder(
 ): Promise<Order> {
   const supabase = createAdminClient();
   const settings = await getSettings();
+  // Block checkout when recipe ingredients are short for ordered quantities
+  await assertStockForCart(
+    input.items.map((i) => ({ menuItemId: i.menuItemId, quantity: i.quantity })),
+  );
   const { lines, subtotal } = await buildLineItems(input.items);
 
   let coupon: Coupon | null = null;
@@ -266,9 +276,6 @@ export async function createOrder(
     }
   }
 
-  // Soft inventory decrement for demo (first matching ingredient names ignored — decrement low stock items slightly)
-  await softDecrementInventory(lines.length);
-
   const { data: events } = await supabase
     .from('order_status_events')
     .select('*')
@@ -276,15 +283,6 @@ export async function createOrder(
     .order('created_at');
 
   return mapOrder(orderRow, itemRows ?? [], events ?? []);
-}
-
-async function softDecrementInventory(itemCount: number) {
-  const supabase = createAdminClient();
-  const { data: ingredients } = await supabase.from('ingredients').select('*').limit(itemCount);
-  for (const ing of ingredients ?? []) {
-    const next = Math.max(0, Number(ing.quantity) - 0.25);
-    await supabase.from('ingredients').update({ quantity: next }).eq('id', ing.id);
-  }
 }
 
 export async function getOrders(filters?: {
@@ -339,6 +337,16 @@ export async function updateOrderStatus(
   actorId?: string,
 ): Promise<Order> {
   const supabase = createAdminClient();
+
+  // Deduct recipe inventory when kitchen starts / order is confirmed
+  if (status === 'confirmed' || status === 'preparing') {
+    await deductInventoryForOrder(id);
+  }
+  // Restore stock if cancelled after deduction
+  if (status === 'cancelled') {
+    await restoreInventoryForOrder(id);
+  }
+
   const { data: order, error } = await supabase
     .from('orders')
     .update({ status })
@@ -375,20 +383,28 @@ export async function createIngredient(
   input: Omit<Ingredient, 'id'>,
 ): Promise<Ingredient> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const base = {
+    name: input.name,
+    unit: input.unit,
+    quantity: input.quantity,
+    min_stock: input.minStock,
+    expiry_date: input.expiryDate ?? null,
+    supplier: input.supplier ?? null,
+  };
+  let { data, error } = await supabase
     .from('ingredients')
     .insert({
-      name: input.name,
-      unit: input.unit,
-      quantity: input.quantity,
-      min_stock: input.minStock,
-      expiry_date: input.expiryDate ?? null,
-      supplier: input.supplier ?? null,
+      ...base,
+      unit_kind: input.unitKind ?? unitKindFor(input.unit),
     })
     .select('*')
     .single();
+  // Pre-migration DBs may lack unit_kind — still allow create
+  if (error?.message?.includes('unit_kind')) {
+    ({ data, error } = await supabase.from('ingredients').insert(base).select('*').single());
+  }
   if (error) throw new Error(error.message);
-  return mapIngredient(data);
+  return mapIngredient(data!);
 }
 
 export async function updateIngredient(
@@ -398,7 +414,11 @@ export async function updateIngredient(
   const supabase = createAdminClient();
   const payload: Record<string, unknown> = {};
   if (patch.name !== undefined) payload.name = patch.name;
-  if (patch.unit !== undefined) payload.unit = patch.unit;
+  if (patch.unit !== undefined) {
+    payload.unit = patch.unit;
+    payload.unit_kind = patch.unitKind ?? unitKindFor(patch.unit);
+  }
+  if (patch.unitKind !== undefined) payload.unit_kind = patch.unitKind;
   if (patch.quantity !== undefined) payload.quantity = patch.quantity;
   if (patch.minStock !== undefined) payload.min_stock = patch.minStock;
   if (patch.expiryDate !== undefined) payload.expiry_date = patch.expiryDate;

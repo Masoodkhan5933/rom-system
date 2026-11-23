@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { StockAlertsBanner } from '@/components/shared/StockAlertsBanner';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { INVENTORY_UNITS, unitKindFor } from '@/lib/inventory-units';
 import type { Ingredient } from '@/types';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
@@ -47,6 +49,7 @@ export default function AdminInventoryPage() {
   const save = async () => {
     const payload = {
       ...form,
+      unitKind: unitKindFor(form.unit),
       expiryDate: form.expiryDate || undefined,
       supplier: form.supplier || undefined,
     };
@@ -76,7 +79,10 @@ export default function AdminInventoryPage() {
 
   return (
     <DashboardLayout role="admin">
-      <PageHeader title="Inventory Management" description="Track stock levels and expiry dates">
+      <PageHeader
+        title="Inventory Management"
+        description="Track stock by weight, piece, or volume — linked dishes deduct on order confirm"
+      >
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button
@@ -96,28 +102,46 @@ export default function AdminInventoryPage() {
             <div className="space-y-3">
               <div>
                 <Label>Name</Label>
-                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <Input
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div>
+                <Label>Unit type</Label>
+                <select
+                  className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={form.unit}
+                  onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                >
+                  {INVENTORY_UNITS.map((u) => (
+                    <option key={u.value} value={u.value}>
+                      {u.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Same unit is used when linking this item on a menu recipe.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label>Qty</Label>
+                  <Label>Quantity on hand</Label>
                   <Input
                     type="number"
+                    step="any"
                     value={form.quantity}
                     onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
                   />
                 </div>
                 <div>
-                  <Label>Min</Label>
+                  <Label>Low-stock alert at</Label>
                   <Input
                     type="number"
+                    step="any"
                     value={form.minStock}
                     onChange={(e) => setForm({ ...form, minStock: Number(e.target.value) })}
                   />
-                </div>
-                <div>
-                  <Label>Unit</Label>
-                  <Input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
                 </div>
               </div>
               <div>
@@ -142,22 +166,31 @@ export default function AdminInventoryPage() {
           </DialogContent>
         </Dialog>
       </PageHeader>
+
+      <StockAlertsBanner />
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {ingredients.map((ing) => {
           const pct = Math.min(100, (ing.quantity / Math.max(ing.minStock * 2, 1)) * 100);
-          const isLow = ing.quantity <= ing.minStock;
+          const isOut = ing.quantity <= 0;
+          const isLow = !isOut && ing.quantity <= ing.minStock;
           return (
             <div
               key={ing.id}
               className={cn(
                 'rounded-2xl border bg-card/60 p-5 backdrop-blur-sm',
-                isLow ? 'border-red-300 ring-1 ring-red-200' : 'border-white/10',
+                isOut
+                  ? 'border-red-400 ring-1 ring-red-300'
+                  : isLow
+                    ? 'border-amber-300 ring-1 ring-amber-200'
+                    : 'border-white/10',
               )}
             >
               <div className="flex items-center justify-between">
                 <p className="font-semibold">{ing.name}</p>
                 <div className="flex gap-1">
-                  {isLow && <Badge variant="destructive">Low Stock</Badge>}
+                  {isOut && <Badge variant="destructive">Out</Badge>}
+                  {isLow && <Badge className="bg-amber-500 hover:bg-amber-500">Low</Badge>}
                   <Button
                     size="icon"
                     variant="ghost"
@@ -188,7 +221,7 @@ export default function AdminInventoryPage() {
               <Progress value={pct} className="mt-3" />
               <div className="mt-2 flex justify-between text-xs text-muted-foreground">
                 <span>
-                  Min: {ing.minStock} {ing.unit}
+                  Alert ≤ {ing.minStock} {ing.unit}
                 </span>
                 {ing.expiryDate && <span>Expires: {ing.expiryDate}</span>}
               </div>

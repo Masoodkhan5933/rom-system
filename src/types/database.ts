@@ -94,6 +94,7 @@ export interface Database {
           id: string;
           name: string;
           unit: string;
+          unit_kind: 'weight' | 'piece' | 'volume';
           quantity: number;
           min_stock: number;
           expiry_date: string | null;
@@ -105,6 +106,23 @@ export interface Database {
           name: string;
         };
         Update: Partial<Database['public']['Tables']['ingredients']['Row']>;
+      };
+      menu_item_ingredients: {
+        Row: {
+          id: string;
+          menu_item_id: string;
+          ingredient_id: string;
+          quantity_per_serving: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          menu_item_id: string;
+          ingredient_id: string;
+          quantity_per_serving: number;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['menu_item_ingredients']['Row']>;
       };
       restaurant_tables: {
         Row: {
@@ -152,6 +170,7 @@ export interface Database {
           stripe_payment_intent_id: string | null;
           assigned_waiter_id: string | null;
           priority: string;
+          inventory_deducted: boolean;
           created_at: string;
           updated_at: string;
         };

@@ -1,10 +1,35 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { mapCategory, mapMenuItem } from '@/lib/mappers';
-import type { MenuCategory, MenuItem } from '@/types';
+import type { MenuCategory, MenuItem, MenuItemRecipeLine } from '@/types';
+import {
+  getRecipesForMenuItems,
+  setMenuItemRecipe,
+  stockStatusForRecipe,
+} from '@/services/inventory-recipe-service';
 
 async function db(admin = false) {
   return admin ? createAdminClient() : await createClient();
+}
+
+async function attachRecipes(
+  items: MenuItem[],
+  opts?: { forCustomers?: boolean },
+): Promise<MenuItem[]> {
+  if (!items.length) return items;
+  const recipes = await getRecipesForMenuItems(items.map((i) => i.id));
+  return items.map((item) => {
+    const recipe = recipes.get(item.id) ?? [];
+    const stockStatus = stockStatusForRecipe(recipe, 1);
+    const inStock = stockStatus !== 'out';
+    return {
+      ...item,
+      recipe,
+      stockStatus,
+      inStock,
+      isAvailable: opts?.forCustomers ? item.isAvailable && inStock : item.isAvailable,
+    };
+  });
 }
 
 export async function getCategories(): Promise<MenuCategory[]> {
@@ -27,7 +52,8 @@ export async function getMenuItems(filters?: {
   const supabase = await db(true);
   let query = supabase.from('menu_items').select('*').order('name');
 
-  if (filters?.availableOnly !== false) {
+  const forCustomers = filters?.availableOnly !== false;
+  if (forCustomers) {
     query = query.eq('is_available', true);
   }
   if (filters?.categoryId) query = query.eq('category_id', filters.categoryId);
@@ -37,7 +63,12 @@ export async function getMenuItems(filters?: {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
 
-  let items = (data ?? []).map(mapMenuItem);
+  let items = await attachRecipes((data ?? []).map(mapMenuItem), { forCustomers });
+
+  if (forCustomers) {
+    items = items.filter((i) => i.inStock !== false);
+  }
+
   if (filters?.search) {
     const q = filters.search.toLowerCase();
     items = items.filter(
@@ -54,16 +85,26 @@ export async function getAllMenuItems(): Promise<MenuItem[]> {
   return getMenuItems({ availableOnly: false });
 }
 
-export async function getMenuItemById(id: string): Promise<MenuItem | null> {
+export async function getMenuItemById(
+  id: string,
+  opts?: { forCustomers?: boolean },
+): Promise<MenuItem | null> {
   const supabase = await db(true);
   const { data, error } = await supabase.from('menu_items').select('*').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? mapMenuItem(data) : null;
+  if (!data) return null;
+  const [enriched] = await attachRecipes([mapMenuItem(data)], {
+    forCustomers: opts?.forCustomers !== false,
+  });
+  return enriched;
 }
 
-export async function createMenuItem(
-  input: Omit<MenuItem, 'id'> & { id?: string },
-): Promise<MenuItem> {
+export type MenuItemInput = Omit<MenuItem, 'id' | 'recipe' | 'stockStatus' | 'inStock'> & {
+  id?: string;
+  recipe?: { ingredientId: string; quantityPerServing: number }[];
+};
+
+export async function createMenuItem(input: MenuItemInput): Promise<MenuItem> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('menu_items')
@@ -86,10 +127,20 @@ export async function createMenuItem(
     .select('*')
     .single();
   if (error) throw new Error(error.message);
-  return mapMenuItem(data);
+
+  if (input.recipe) {
+    await setMenuItemRecipe(data.id, input.recipe);
+  }
+
+  return (await getMenuItemById(data.id, { forCustomers: false }))!;
 }
 
-export async function updateMenuItem(id: string, patch: Partial<MenuItem>): Promise<MenuItem> {
+export async function updateMenuItem(
+  id: string,
+  patch: Partial<MenuItem> & {
+    recipe?: { ingredientId: string; quantityPerServing: number }[] | MenuItemRecipeLine[];
+  },
+): Promise<MenuItem> {
   const supabase = createAdminClient();
   const payload: Record<string, unknown> = {};
   if (patch.categoryId !== undefined) payload.category_id = patch.categoryId;
@@ -107,14 +158,24 @@ export async function updateMenuItem(id: string, patch: Partial<MenuItem>): Prom
   if (patch.tags !== undefined) payload.tags = patch.tags;
   if (patch.discountPercent !== undefined) payload.discount_percent = patch.discountPercent;
 
-  const { data, error } = await supabase
-    .from('menu_items')
-    .update(payload)
-    .eq('id', id)
-    .select('*')
-    .single();
-  if (error) throw new Error(error.message);
-  return mapMenuItem(data);
+  if (Object.keys(payload).length) {
+    const { error } = await supabase.from('menu_items').update(payload).eq('id', id);
+    if (error) throw new Error(error.message);
+  }
+
+  if (patch.recipe !== undefined) {
+    await setMenuItemRecipe(
+      id,
+      patch.recipe.map((r) => ({
+        ingredientId: r.ingredientId,
+        quantityPerServing: r.quantityPerServing,
+      })),
+    );
+  }
+
+  const item = await getMenuItemById(id, { forCustomers: false });
+  if (!item) throw new Error('Menu item not found');
+  return item;
 }
 
 export async function deleteMenuItem(id: string): Promise<void> {

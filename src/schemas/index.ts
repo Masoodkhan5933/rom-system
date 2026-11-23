@@ -102,6 +102,7 @@ export const menuItemSchema = z.object({
 export const ingredientSchema = z.object({
   name: z.string().min(2),
   unit: z.string().min(1),
+  unitKind: z.enum(['weight', 'piece', 'volume']).optional(),
   quantity: z.number().min(0),
   minStock: z.number().min(0),
   expiryDate: z.string().optional(),

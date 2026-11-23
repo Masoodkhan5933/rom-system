@@ -96,10 +96,15 @@ export function mapMenuItem(row: MenuRow): MenuItem {
 }
 
 export function mapIngredient(row: IngredientRow): Ingredient {
+  const unitKind =
+    'unit_kind' in row && typeof (row as { unit_kind?: string }).unit_kind === 'string'
+      ? ((row as { unit_kind: string }).unit_kind as Ingredient['unitKind'])
+      : undefined;
   return {
     id: row.id,
     name: row.name,
     unit: row.unit,
+    unitKind,
     quantity: Number(row.quantity),
     minStock: Number(row.min_stock),
     expiryDate: row.expiry_date ?? undefined,

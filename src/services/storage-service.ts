@@ -27,6 +27,35 @@ function extFromMime(mime: string): string {
 
 export type UploadFolder = 'menu' | 'categories' | 'misc';
 
+/** Create public menu-images bucket if missing (service role). */
+export async function ensureMenuImagesBucket() {
+  const supabase = createAdminClient();
+  const { data: buckets, error: listError } = await supabase.storage.listBuckets();
+  if (listError) throw new Error(listError.message);
+
+  const exists = (buckets ?? []).some(
+    (b) => b.id === MENU_IMAGES_BUCKET || b.name === MENU_IMAGES_BUCKET,
+  );
+  if (exists) return;
+
+  const { error } = await supabase.storage.createBucket(MENU_IMAGES_BUCKET, {
+    public: true,
+    fileSizeLimit: MAX_IMAGE_BYTES,
+    allowedMimeTypes: [...ALLOWED_IMAGE_TYPES],
+  });
+
+  if (error) {
+    const msg = error.message.toLowerCase();
+    // Race / already created in dashboard
+    if (msg.includes('already') || msg.includes('exists') || msg.includes('duplicate')) {
+      return;
+    }
+    throw new Error(
+      `Storage bucket missing. Create a public bucket named "${MENU_IMAGES_BUCKET}" in Supabase → Storage, or run supabase/migrations/0002_storage.sql. (${error.message})`,
+    );
+  }
+}
+
 export async function uploadMenuImage(file: File, folder: UploadFolder = 'menu') {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
     throw new Error('Only JPEG, PNG, WebP, and GIF images are allowed');
@@ -35,15 +64,26 @@ export async function uploadMenuImage(file: File, folder: UploadFolder = 'menu')
     throw new Error('Image must be 5 MB or smaller');
   }
 
+  await ensureMenuImagesBucket();
+
   const supabase = createAdminClient();
   const ext = extFromMime(file.type);
   const path = `${folder}/${randomUUID()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
 
-  const { error } = await supabase.storage.from(MENU_IMAGES_BUCKET).upload(path, buffer, {
+  let { error } = await supabase.storage.from(MENU_IMAGES_BUCKET).upload(path, buffer, {
     contentType: file.type,
     upsert: false,
   });
+
+  // If bucket was just created elsewhere mid-request, recreate once and retry
+  if (error?.message?.toLowerCase().includes('bucket not found')) {
+    await ensureMenuImagesBucket();
+    ({ error } = await supabase.storage.from(MENU_IMAGES_BUCKET).upload(path, buffer, {
+      contentType: file.type,
+      upsert: false,
+    }));
+  }
 
   if (error) throw new Error(error.message);
 

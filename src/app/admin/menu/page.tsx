@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { StockAlertsBanner } from '@/components/shared/StockAlertsBanner';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -19,18 +20,19 @@ import {
 } from '@/components/ui/dialog';
 import { formatPrice, paisaToRupees, rupeesToPaisa } from '@/lib/config';
 import { ImageUploadField } from '@/components/shared/ImageUploadField';
-import type { MenuCategory, MenuItem } from '@/types';
+import type { Ingredient, MenuCategory, MenuItem } from '@/types';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
 const DEFAULT_IMAGE =
   'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=400&h=300&fit=crop';
 
+type RecipeRow = { ingredientId: string; quantityPerServing: number };
+
 const emptyForm = {
   name: '',
   description: '',
   image: '',
-  /** UI value in whole Pakistani Rupees */
   priceRupees: 450,
   categoryId: '',
   prepTimeMinutes: 15,
@@ -38,17 +40,19 @@ const emptyForm = {
   isPopular: false,
   isFeatured: false,
   tags: '',
+  recipe: [] as RecipeRow[],
 };
 
 export default function AdminMenuPage() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
-  const load = () =>
+  const load = () => {
     fetch('/api/menu?all=true')
       .then((r) => r.json())
       .then((d) => {
@@ -58,6 +62,10 @@ export default function AdminMenuPage() {
           setForm((f) => ({ ...f, categoryId: d.categories[0].id }));
         }
       });
+    fetch('/api/inventory')
+      .then((r) => r.json())
+      .then((d) => setIngredients(d.ingredients ?? []));
+  };
 
   useEffect(() => {
     load();
@@ -65,7 +73,7 @@ export default function AdminMenuPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...emptyForm, categoryId: categories[0]?.id ?? '' });
+    setForm({ ...emptyForm, categoryId: categories[0]?.id ?? '', recipe: [] });
     setOpen(true);
   };
 
@@ -82,8 +90,35 @@ export default function AdminMenuPage() {
       isPopular: item.isPopular,
       isFeatured: item.isFeatured,
       tags: item.tags.join(', '),
+      recipe: (item.recipe ?? []).map((r) => ({
+        ingredientId: r.ingredientId,
+        quantityPerServing: r.quantityPerServing,
+      })),
     });
     setOpen(true);
+  };
+
+  const addRecipeRow = () => {
+    const first = ingredients[0];
+    if (!first) {
+      toast.error('Add inventory items first (Admin → Inventory)');
+      return;
+    }
+    setForm({
+      ...form,
+      recipe: [...form.recipe, { ingredientId: first.id, quantityPerServing: 1 }],
+    });
+  };
+
+  const updateRecipeRow = (index: number, patch: Partial<RecipeRow>) => {
+    setForm({
+      ...form,
+      recipe: form.recipe.map((r, i) => (i === index ? { ...r, ...patch } : r)),
+    });
+  };
+
+  const removeRecipeRow = (index: number) => {
+    setForm({ ...form, recipe: form.recipe.filter((_, i) => i !== index) });
   };
 
   const save = async () => {
@@ -103,6 +138,12 @@ export default function AdminMenuPage() {
       toast.error('Enter a valid price in Rs.');
       return;
     }
+    for (const r of form.recipe) {
+      if (!r.ingredientId || !(r.quantityPerServing > 0)) {
+        toast.error('Each recipe line needs an ingredient and quantity > 0');
+        return;
+      }
+    }
     setSaving(true);
     try {
       const payload = {
@@ -121,6 +162,7 @@ export default function AdminMenuPage() {
           .filter(Boolean),
         sizes: editing?.sizes ?? [],
         addons: editing?.addons ?? [],
+        recipe: form.recipe,
       };
       const res = await fetch(editing ? `/api/menu/${editing.id}` : '/api/menu', {
         method: editing ? 'PATCH' : 'POST',
@@ -170,9 +212,14 @@ export default function AdminMenuPage() {
     load();
   };
 
+  const ingredientById = (id: string) => ingredients.find((i) => i.id === id);
+
   return (
     <DashboardLayout role="admin">
-      <PageHeader title="Menu Management" description="Create, edit, and manage dishes">
+      <PageHeader
+        title="Menu Management"
+        description="Link inventory recipes so stock deducts when orders are confirmed"
+      >
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button onClick={openCreate} className="bg-gradient-to-r from-violet-600 to-indigo-600">
@@ -246,6 +293,73 @@ export default function AdminMenuPage() {
                   onChange={(e) => setForm({ ...form, tags: e.target.value })}
                 />
               </div>
+
+              <div className="space-y-2 rounded-lg border border-border/60 p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Recipe / inventory use</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Per 1 order — deducted when order is confirmed/preparing
+                    </p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" onClick={addRecipeRow}>
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add
+                  </Button>
+                </div>
+                {!ingredients.length && (
+                  <p className="text-xs text-amber-700">
+                    No inventory items yet. Create them under Inventory first.
+                  </p>
+                )}
+                {form.recipe.map((row, index) => {
+                  const ing = ingredientById(row.ingredientId);
+                  return (
+                    <div key={index} className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <Label className="text-xs">Ingredient</Label>
+                        <select
+                          className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          value={row.ingredientId}
+                          onChange={(e) =>
+                            updateRecipeRow(index, { ingredientId: e.target.value })
+                          }
+                        >
+                          {ingredients.map((i) => (
+                            <option key={i.id} value={i.id}>
+                              {i.name} ({i.quantity} {i.unit} on hand)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="w-28">
+                        <Label className="text-xs">Qty ({ing?.unit ?? 'unit'})</Label>
+                        <Input
+                          type="number"
+                          min={0.001}
+                          step="any"
+                          className="mt-1 h-9"
+                          value={row.quantityPerServing}
+                          onChange={(e) =>
+                            updateRecipeRow(index, {
+                              quantityPerServing: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="shrink-0"
+                        onClick={() => removeRecipeRow(index)}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+
               <div className="flex flex-col gap-3 rounded-lg border border-border/60 p-3">
                 <div className="flex items-center justify-between">
                   <div>
@@ -291,6 +405,8 @@ export default function AdminMenuPage() {
         </Dialog>
       </PageHeader>
 
+      <StockAlertsBanner />
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <div
@@ -320,7 +436,19 @@ export default function AdminMenuPage() {
               <div className="mt-1 flex flex-wrap gap-1">
                 {item.isPopular && <Badge variant="secondary">Popular</Badge>}
                 {item.isFeatured && <Badge>Featured</Badge>}
+                {item.stockStatus === 'out' && <Badge variant="destructive">Out of stock</Badge>}
+                {item.stockStatus === 'low' && (
+                  <Badge className="bg-amber-500 hover:bg-amber-500">Low stock</Badge>
+                )}
               </div>
+              {!!item.recipe?.length && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Uses:{' '}
+                  {item.recipe
+                    .map((r) => `${r.quantityPerServing} ${r.unit ?? ''} ${r.ingredientName ?? ''}`)
+                    .join(', ')}
+                </p>
+              )}
               <div className="mt-2 space-y-2">
                 <div className="flex items-center gap-2">
                   <Switch

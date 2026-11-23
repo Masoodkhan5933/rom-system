@@ -8,6 +8,7 @@ import {
 import { DollarSign, ShoppingCart, Users, AlertTriangle, TrendingUp } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { StockAlertsBanner } from '@/components/shared/StockAlertsBanner';
 import { StatCard } from '@/components/shared/StatCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatPrice } from '@/lib/config';
@@ -27,6 +28,7 @@ export default function AdminDashboard() {
   return (
     <DashboardLayout role="admin">
       <PageHeader title="Admin Dashboard" description="Business overview and analytics" />
+      <StockAlertsBanner />
 
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard title="Revenue" value={formatPrice(analytics.revenue)} change="+12.5% vs last week" changeType="positive" icon={DollarSign} />

@@ -23,7 +23,13 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
     ? Math.round(item.basePrice * (1 - item.discountPercent / 100))
     : item.basePrice;
 
+  const outOfStock = item.inStock === false || item.stockStatus === 'out' || !item.isAvailable;
+
   const handleAdd = () => {
+    if (outOfStock) {
+      toast.error(`${item.name} is out of stock`);
+      return;
+    }
     addItem({
       menuItemId: item.id,
       quantity: 1,
@@ -49,8 +55,13 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
             className="object-cover transition-transform duration-500 group-hover:scale-105"
             sizes="(max-width: 768px) 100vw, 300px"
           />
-          {item.isPopular && (
+          {item.isPopular && !outOfStock && (
             <Badge className="absolute left-3 top-3 bg-violet-600">Popular</Badge>
+          )}
+          {outOfStock && (
+            <Badge variant="destructive" className="absolute left-3 top-3">
+              Out of stock
+            </Badge>
           )}
           {item.discountPercent && (
             <Badge className="absolute right-3 top-3 bg-emerald-600">-{item.discountPercent}%</Badge>
@@ -84,9 +95,14 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
                 <span className="text-lg font-bold">{formatPrice(item.basePrice)}</span>
               )}
             </div>
-            <Button size="sm" onClick={handleAdd} className="bg-gradient-to-r from-violet-600 to-indigo-600">
+            <Button
+              size="sm"
+              onClick={handleAdd}
+              disabled={outOfStock}
+              className="bg-gradient-to-r from-violet-600 to-indigo-600"
+            >
               <Plus className="mr-1 h-4 w-4" />
-              Add
+              {outOfStock ? 'Unavailable' : 'Add'}
             </Button>
           </div>
         </CardContent>

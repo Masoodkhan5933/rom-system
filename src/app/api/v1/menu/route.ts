@@ -39,6 +39,7 @@ export async function POST(request: Request) {
       ...parsed.data,
       sizes: body.sizes ?? [],
       addons: body.addons ?? [],
+      recipe: body.recipe,
     });
     return apiOk({ item }, { status: 201 });
   } catch (e) {

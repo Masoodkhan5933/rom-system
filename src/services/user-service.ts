@@ -1,40 +1,56 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ProfileUser, UserRole } from '@/types';
-import { canAssignRole, canDeleteUser } from '@/lib/rbac/permissions';
+import {
+  canAssignRole,
+  canDeleteUser,
+  canManageTarget,
+  visibleRolesFor,
+} from '@/lib/rbac/permissions';
 
-export async function listUsers(): Promise<ProfileUser[]> {
+export async function listUsers(actorRole: UserRole): Promise<ProfileUser[]> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('profiles')
     .select('*')
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
-  return (data ?? []).map((p) => ({
-    id: p.id,
-    email: p.email,
-    firstName: p.first_name,
-    lastName: p.last_name,
-    phone: p.phone ?? undefined,
-    role: p.role as UserRole,
-    walletBalance: p.wallet_balance,
-    createdAt: p.created_at,
-    updatedAt: p.updated_at,
-  }));
+
+  const allowed = new Set(visibleRolesFor(actorRole));
+  return (data ?? [])
+    .filter((p) => allowed.has(p.role as UserRole))
+    .map((p) => ({
+      id: p.id,
+      email: p.email,
+      firstName: p.first_name,
+      lastName: p.last_name,
+      phone: p.phone ?? undefined,
+      role: p.role as UserRole,
+      createdAt: p.created_at,
+      updatedAt: p.updated_at,
+    }));
 }
 
 export async function updateUserRole(
   actorRole: UserRole,
   userId: string,
   role: UserRole,
+  actorId?: string,
 ): Promise<ProfileUser> {
   if (!canAssignRole(actorRole, role)) {
     throw new Error('You cannot assign this role');
   }
   const supabase = createAdminClient();
-  const { data: target } = await supabase.from('profiles').select('role').eq('id', userId).single();
+  const { data: target } = await supabase
+    .from('profiles')
+    .select('id, role')
+    .eq('id', userId)
+    .single();
   if (!target) throw new Error('User not found');
-  if (!canAssignRole(actorRole, target.role as UserRole) && actorRole !== 'superadmin') {
+  if (!canManageTarget(actorRole, target.role as UserRole)) {
     throw new Error('You cannot modify this user');
+  }
+  if (actorId && userId === actorId && role !== actorRole) {
+    throw new Error('You cannot change your own role here');
   }
 
   const { data, error } = await supabase
@@ -51,13 +67,19 @@ export async function updateUserRole(
     lastName: data.last_name,
     phone: data.phone ?? undefined,
     role: data.role as UserRole,
-    walletBalance: data.wallet_balance,
     createdAt: data.created_at,
     updatedAt: data.updated_at,
   };
 }
 
-export async function deleteUser(actorRole: UserRole, userId: string): Promise<void> {
+export async function deleteUser(
+  actorRole: UserRole,
+  userId: string,
+  actorId?: string,
+): Promise<void> {
+  if (actorId && userId === actorId) {
+    throw new Error('You cannot delete your own account');
+  }
   const supabase = createAdminClient();
   const { data: target } = await supabase.from('profiles').select('role').eq('id', userId).single();
   if (!target) throw new Error('User not found');
@@ -112,7 +134,6 @@ export async function createStaffUser(input: {
     },
   });
   if (error) throw new Error(error.message);
-  // Ensure role is set (trigger may default to customer)
   await supabase.from('profiles').update({ role: input.role }).eq('id', data.user.id);
   return data.user;
 }

@@ -18,7 +18,7 @@ export type OrderStatus =
   | 'completed'
   | 'cancelled';
 
-export type PaymentMethod = 'card' | 'cash' | 'cod' | 'wallet';
+export type PaymentMethod = 'card' | 'cash' | 'cod';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 export type TableStatus = 'available' | 'occupied' | 'reserved' | 'cleaning';
 
@@ -30,7 +30,6 @@ export interface SessionUser {
   role: UserRole;
   emailVerified: boolean;
   phone?: string;
-  walletBalance?: number;
 }
 
 export interface Address {
@@ -183,6 +182,11 @@ export interface RestaurantSettings {
   deliveryFee: number;
   freeDeliveryThreshold: number;
   openingHours: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  featuredTitle: string;
+  featuredSubtitle: string;
 }
 
 export interface AnalyticsSummary {
@@ -204,7 +208,6 @@ export interface ProfileUser {
   lastName: string;
   phone?: string;
   role: UserRole;
-  walletBalance: number;
   createdAt: string;
   updatedAt: string;
 }

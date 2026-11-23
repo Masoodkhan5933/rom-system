@@ -7,7 +7,7 @@ export const metadata = { title: 'Sign In' };
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ redirect?: string; portal?: string }>;
+  searchParams: Promise<{ redirect?: string }>;
 }) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-violet-50 via-background to-indigo-50 dark:from-violet-950/20 dark:via-background dark:to-indigo-950/20">
@@ -25,13 +25,8 @@ export default function LoginPage({
 async function LoginFormWrapper({
   searchParams,
 }: {
-  searchParams: Promise<{ redirect?: string; portal?: string }>;
+  searchParams: Promise<{ redirect?: string }>;
 }) {
   const params = await searchParams;
-  return (
-    <LoginForm
-      redirectTo={params.redirect}
-      portal={(params.portal as 'customer' | 'staff' | 'kitchen' | 'admin') ?? 'customer'}
-    />
-  );
+  return <LoginForm redirectTo={params.redirect} />;
 }

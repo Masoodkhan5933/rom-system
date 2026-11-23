@@ -147,7 +147,7 @@ export interface Database {
           table_number: string | null;
           delivery_address: Json | null;
           notes: string | null;
-          payment_method: 'card' | 'cash' | 'cod' | 'wallet';
+          payment_method: 'card' | 'cash' | 'cod';
           payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
           stripe_payment_intent_id: string | null;
           assigned_waiter_id: string | null;
@@ -264,6 +264,11 @@ export interface Database {
           delivery_fee: number;
           free_delivery_threshold: number;
           opening_hours: string;
+          hero_eyebrow: string;
+          hero_title: string;
+          hero_subtitle: string;
+          featured_title: string;
+          featured_subtitle: string;
           updated_at: string;
         };
         Insert: Partial<Database['public']['Tables']['restaurant_settings']['Row']>;

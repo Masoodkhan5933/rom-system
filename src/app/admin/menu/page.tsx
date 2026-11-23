@@ -160,6 +160,16 @@ export default function AdminMenuPage() {
     load();
   };
 
+  const toggleFeatured = async (id: string, isFeatured: boolean) => {
+    await fetch(`/api/menu/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isFeatured }),
+    });
+    toast.success(isFeatured ? 'Added to landing Featured' : 'Removed from Featured');
+    load();
+  };
+
   return (
     <DashboardLayout role="admin">
       <PageHeader title="Menu Management" description="Create, edit, and manage dishes">
@@ -236,6 +246,38 @@ export default function AdminMenuPage() {
                   onChange={(e) => setForm({ ...form, tags: e.target.value })}
                 />
               </div>
+              <div className="flex flex-col gap-3 rounded-lg border border-border/60 p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Available</Label>
+                    <p className="text-xs text-muted-foreground">Show on customer menu</p>
+                  </div>
+                  <Switch
+                    checked={form.isAvailable}
+                    onCheckedChange={(v) => setForm({ ...form, isAvailable: v })}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Popular</Label>
+                    <p className="text-xs text-muted-foreground">Badge on menu cards</p>
+                  </div>
+                  <Switch
+                    checked={form.isPopular}
+                    onCheckedChange={(v) => setForm({ ...form, isPopular: v })}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Featured on landing</Label>
+                    <p className="text-xs text-muted-foreground">Appears in Featured Dishes</p>
+                  </div>
+                  <Switch
+                    checked={form.isFeatured}
+                    onCheckedChange={(v) => setForm({ ...form, isFeatured: v })}
+                  />
+                </div>
+              </div>
               <Button
                 type="button"
                 onClick={save}
@@ -275,18 +317,27 @@ export default function AdminMenuPage() {
                   </Button>
                 </div>
               </div>
-              <div className="mt-1 flex gap-1">
+              <div className="mt-1 flex flex-wrap gap-1">
                 {item.isPopular && <Badge variant="secondary">Popular</Badge>}
                 {item.isFeatured && <Badge>Featured</Badge>}
               </div>
-              <div className="mt-2 flex items-center gap-2">
-                <Switch
-                  checked={item.isAvailable}
-                  onCheckedChange={(v) => toggleAvailability(item.id, v)}
-                />
-                <span className="text-xs text-muted-foreground">
-                  {item.isAvailable ? 'Available' : 'Unavailable'}
-                </span>
+              <div className="mt-2 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={item.isAvailable}
+                    onCheckedChange={(v) => toggleAvailability(item.id, v)}
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {item.isAvailable ? 'Available' : 'Unavailable'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={item.isFeatured}
+                    onCheckedChange={(v) => toggleFeatured(item.id, v)}
+                  />
+                  <span className="text-xs text-muted-foreground">Landing featured</span>
+                </div>
               </div>
             </div>
           </div>

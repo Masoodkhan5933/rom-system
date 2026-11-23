@@ -50,9 +50,9 @@ export const addressSchema = z.object({
 export const cartItemSchema = z.object({
   menuItemId: z.string(),
   quantity: z.number().int().min(1).max(99),
-  sizeId: z.string().optional(),
+  sizeId: z.string().nullish().transform((v) => v ?? undefined),
   addonIds: z.array(z.string()).default([]),
-  notes: z.string().max(200).optional(),
+  notes: z.string().max(200).nullish().transform((v) => v ?? undefined),
 });
 
 export const checkoutSchema = z.object({
@@ -61,13 +61,13 @@ export const checkoutSchema = z.object({
   customerEmail: z.string().email(),
   customerPhone: z.string().min(7),
   items: z.array(cartItemSchema).min(1),
-  tableNumber: z.string().optional(),
-  addressId: z.string().optional(),
-  deliveryAddress: addressSchema.optional(),
-  notes: z.string().max(500).optional(),
-  couponCode: z.string().optional(),
-  paymentMethod: z.enum(['card', 'cash', 'cod', 'wallet']),
-  stripePaymentIntentId: z.string().optional(),
+  tableNumber: z.string().nullish().transform((v) => v ?? undefined),
+  addressId: z.string().nullish().transform((v) => v ?? undefined),
+  deliveryAddress: addressSchema.nullish().transform((v) => v ?? undefined),
+  notes: z.string().max(500).nullish().transform((v) => v ?? undefined),
+  couponCode: z.string().nullish().transform((v) => v ?? undefined),
+  paymentMethod: z.enum(['card', 'cash', 'cod']),
+  stripePaymentIntentId: z.string().nullish().transform((v) => v ?? undefined),
 });
 
 export const orderStatusSchema = z.object({

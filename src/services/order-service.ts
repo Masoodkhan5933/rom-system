@@ -36,6 +36,12 @@ export async function getSettings(): Promise<RestaurantSettings> {
       deliveryFee: 15000,
       freeDeliveryThreshold: 250000,
       openingHours: 'Mon–Sun: 11:00 AM – 11:00 PM',
+      heroEyebrow: 'Premium Dining Experience',
+      heroTitle: 'Taste the Extraordinary',
+      heroSubtitle:
+        'Order dine-in, takeaway, or delivery with real-time tracking and seamless payments.',
+      featuredTitle: 'Featured Dishes',
+      featuredSubtitle: "Chef's special selections",
     };
   }
   return mapSettings(data);
@@ -58,6 +64,11 @@ export async function updateSettings(
     payload.free_delivery_threshold = patch.freeDeliveryThreshold;
   if (patch.openingHours !== undefined) payload.opening_hours = patch.openingHours;
   if (patch.currencySymbol !== undefined) payload.currency_symbol = patch.currencySymbol;
+  if (patch.heroEyebrow !== undefined) payload.hero_eyebrow = patch.heroEyebrow;
+  if (patch.heroTitle !== undefined) payload.hero_title = patch.heroTitle;
+  if (patch.heroSubtitle !== undefined) payload.hero_subtitle = patch.heroSubtitle;
+  if (patch.featuredTitle !== undefined) payload.featured_title = patch.featuredTitle;
+  if (patch.featuredSubtitle !== undefined) payload.featured_subtitle = patch.featuredSubtitle;
 
   const { data, error } = await supabase
     .from('restaurant_settings')
@@ -146,17 +157,6 @@ export async function createOrder(
   }
   const total = taxable + tax + deliveryFee;
 
-  if (input.paymentMethod === 'wallet' && userId) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('wallet_balance')
-      .eq('id', userId)
-      .single();
-    if (!profile || profile.wallet_balance < total) {
-      throw new Error('Insufficient wallet balance');
-    }
-  }
-
   const { data: orderNumberData } = await supabase.rpc('next_order_number');
   const orderNumber =
     typeof orderNumberData === 'string' && orderNumberData
@@ -200,8 +200,7 @@ export async function createOrder(
     throw new Error('Delivery address is required');
   }
 
-  const paymentStatus =
-    input.paymentMethod === 'card' || input.paymentMethod === 'wallet' ? 'paid' : 'pending';
+  const paymentStatus = input.paymentMethod === 'card' ? 'paid' : 'pending';
 
   const { data: orderRow, error: orderError } = await supabase
     .from('orders')
@@ -255,20 +254,6 @@ export async function createOrder(
       order_id: orderRow.id,
       user_id: userId ?? null,
     });
-  }
-
-  if (input.paymentMethod === 'wallet' && userId) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('wallet_balance')
-      .eq('id', userId)
-      .single();
-    if (profile) {
-      await supabase
-        .from('profiles')
-        .update({ wallet_balance: profile.wallet_balance - total })
-        .eq('id', userId);
-    }
   }
 
   if (input.type === 'dine-in' && input.tableNumber) {

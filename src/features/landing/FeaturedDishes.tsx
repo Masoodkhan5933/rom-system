@@ -6,11 +6,15 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MenuItemCard } from '@/features/menu/MenuItemCard';
 import { CategoriesSection } from '@/features/landing/CategoriesSection';
-import type { MenuItem, MenuCategory } from '@/types';
+import type { MenuItem, MenuCategory, RestaurantSettings } from '@/types';
 
 export function FeaturedDishes() {
   const [featured, setFeatured] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
+  const [settings, setSettings] = useState<Pick<
+    RestaurantSettings,
+    'featuredTitle' | 'featuredSubtitle'
+  > | null>(null);
 
   useEffect(() => {
     fetch('/api/v1/menu?featured=1&categories=1')
@@ -23,6 +27,18 @@ export function FeaturedDishes() {
         setFeatured([]);
         setCategories([]);
       });
+
+    fetch('/api/settings?resource=settings')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.settings) {
+          setSettings({
+            featuredTitle: d.settings.featuredTitle,
+            featuredSubtitle: d.settings.featuredSubtitle,
+          });
+        }
+      })
+      .catch(() => setSettings(null));
   }, []);
 
   return (
@@ -31,8 +47,12 @@ export function FeaturedDishes() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Featured Dishes</h2>
-              <p className="mt-3 text-muted-foreground">Chef&apos;s special selections</p>
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                {settings?.featuredTitle ?? 'Featured Dishes'}
+              </h2>
+              <p className="mt-3 text-muted-foreground">
+                {settings?.featuredSubtitle ?? "Chef's special selections"}
+              </p>
             </div>
             <Link href="/menu">
               <Button variant="ghost">
@@ -46,7 +66,7 @@ export function FeaturedDishes() {
             ))}
             {!featured.length && (
               <p className="col-span-full text-sm text-muted-foreground">
-                Connect Supabase and run the seed to load menu items.
+                Mark menu items as Featured in Admin → Menu to show them here.
               </p>
             )}
           </div>

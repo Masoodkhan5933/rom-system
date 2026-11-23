@@ -37,7 +37,6 @@ export function mapProfile(
     last_name: string;
     phone: string | null;
     role: string;
-    wallet_balance: number;
   },
   emailVerified = true,
 ): SessionUser {
@@ -49,7 +48,6 @@ export function mapProfile(
     role: row.role as UserRole,
     emailVerified,
     phone: row.phone ?? undefined,
-    walletBalance: row.wallet_balance,
   };
 }
 
@@ -149,6 +147,13 @@ export function mapSettings(row: SettingsRow): RestaurantSettings {
     deliveryFee: row.delivery_fee,
     freeDeliveryThreshold: row.free_delivery_threshold,
     openingHours: row.opening_hours,
+    heroEyebrow: row.hero_eyebrow ?? 'Premium Dining Experience',
+    heroTitle: row.hero_title ?? 'Taste the Extraordinary',
+    heroSubtitle:
+      row.hero_subtitle ??
+      'Order dine-in, takeaway, or delivery with real-time tracking and seamless payments.',
+    featuredTitle: row.featured_title ?? 'Featured Dishes',
+    featuredSubtitle: row.featured_subtitle ?? "Chef's special selections",
   };
 }
 

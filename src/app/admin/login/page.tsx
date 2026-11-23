@@ -1,13 +1,12 @@
-import { LoginForm } from '@/features/auth/LoginForm';
+import { redirect } from 'next/navigation';
 
-export const metadata = { title: 'Admin Login' };
-
-export default function AdminLoginPage() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-background to-violet-50 px-4">
-      <div className="w-full max-w-md">
-        <LoginForm portal="admin" />
-      </div>
-    </div>
-  );
+/** Legacy portal login — all roles use /login */
+export default async function AdminLoginRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect?: string }>;
+}) {
+  const params = await searchParams;
+  const qs = params.redirect ? `?redirect=${encodeURIComponent(params.redirect)}` : '';
+  redirect(`/login${qs}`);
 }

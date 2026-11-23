@@ -3,7 +3,8 @@
 
 INSERT INTO public.restaurant_settings (
   id, name, tagline, email, support_email, phone, address,
-  currency, currency_symbol, tax_rate, delivery_fee, free_delivery_threshold, opening_hours
+  currency, currency_symbol, tax_rate, delivery_fee, free_delivery_threshold, opening_hours,
+  hero_eyebrow, hero_title, hero_subtitle, featured_title, featured_subtitle
 )
 VALUES (
   1,
@@ -18,7 +19,12 @@ VALUES (
   0.05,
   15000,
   250000,
-  'Mon–Sun: 11:00 AM – 11:00 PM'
+  'Mon–Sun: 11:00 AM – 11:00 PM',
+  'Premium Dining Experience',
+  'Taste the Extraordinary',
+  'Order dine-in, takeaway, or delivery with real-time tracking and seamless payments.',
+  'Featured Dishes',
+  'Chef''s special selections'
 )
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
@@ -33,6 +39,11 @@ ON CONFLICT (id) DO UPDATE SET
   delivery_fee = EXCLUDED.delivery_fee,
   free_delivery_threshold = EXCLUDED.free_delivery_threshold,
   opening_hours = EXCLUDED.opening_hours,
+  hero_eyebrow = EXCLUDED.hero_eyebrow,
+  hero_title = EXCLUDED.hero_title,
+  hero_subtitle = EXCLUDED.hero_subtitle,
+  featured_title = EXCLUDED.featured_title,
+  featured_subtitle = EXCLUDED.featured_subtitle,
   updated_at = NOW();
 
 INSERT INTO public.categories (id, name, description, image, sort_order, subcategories) VALUES
@@ -84,7 +95,7 @@ INSERT INTO public.menu_items (
   '11111111-1111-1111-1111-111111111102', 'sub-3',
   'Chicken Tikka',
   'Charcoal-grilled chicken tikka marinated in yogurt and spices',
-  'https://images.unsplash.com/photo-1603894584373-5ac82b2ae273?w=400&h=300&fit=crop',
+  'https://images.unsplash.com/photo-1599487488170-440de7369553?w=800&h=600&fit=crop',
   95000,
   '[{"id":"size-half","name":"Half","priceModifier":0},{"id":"size-full","name":"Full","priceModifier":80000}]'::jsonb,
   '[{"id":"addon-4","name":"Extra Naan","price":5000},{"id":"addon-5","name":"Chilli Sauce","price":3000}]'::jsonb,
@@ -95,7 +106,7 @@ INSERT INTO public.menu_items (
   '11111111-1111-1111-1111-111111111102', 'sub-4',
   'Chicken Biryani',
   'Aromatic basmati rice layered with spiced chicken, served with raita',
-  'https://images.unsplash.com/photo-1631515242808-497c9f8eb87e?w=400&h=300&fit=crop',
+  'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=800&h=600&fit=crop',
   45000, '[]'::jsonb,
   '[{"id":"addon-6","name":"Extra Raita","price":8000}]'::jsonb,
   TRUE, TRUE, TRUE, 30, ARRAY['biryani','rice'], NULL
@@ -114,7 +125,7 @@ INSERT INTO public.menu_items (
   '11111111-1111-1111-1111-111111111103', NULL,
   'Gulab Jamun',
   'Soft milk-solid dumplings soaked in fragrant sugar syrup',
-  'https://images.unsplash.com/photo-1589308078059-be1415eab4c3?w=400&h=300&fit=crop',
+  'https://images.pexels.com/photos/15014919/pexels-photo-15014919.jpeg?auto=compress&cs=tinysrgb&w=800',
   25000, '[]'::jsonb,
   '[{"id":"addon-7","name":"Extra Scoop Ice Cream","price":15000}]'::jsonb,
   TRUE, TRUE, FALSE, 10, ARRAY['dessert','mithai'], NULL
@@ -124,7 +135,7 @@ INSERT INTO public.menu_items (
   '11111111-1111-1111-1111-111111111104', 'sub-6',
   'Karak Chai',
   'Strong Pakistani-style milky tea boiled with cardamom',
-  'https://images.unsplash.com/photo-1561336313-0bd5e0b27ec8?w=400&h=300&fit=crop',
+  'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=800&h=600&fit=crop',
   12000,
   '[{"id":"size-sm","name":"Cup","priceModifier":0},{"id":"size-md","name":"Cutting","priceModifier":5000},{"id":"size-lg","name":"Doodh Patti","priceModifier":10000}]'::jsonb,
   '[{"id":"addon-8","name":"Extra Sugar","price":0},{"id":"addon-9","name":"Paratha","price":8000}]'::jsonb,
@@ -135,7 +146,7 @@ INSERT INTO public.menu_items (
   '11111111-1111-1111-1111-111111111104', 'sub-7',
   'Mango Lassi',
   'Chilled yogurt drink blended with ripe mango pulp',
-  'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=400&h=300&fit=crop',
+  'https://images.unsplash.com/photo-1527661591475-527312dd65f5?w=800&h=600&fit=crop',
   22000, '[]'::jsonb,
   '[{"id":"addon-10","name":"Extra Sweet","price":3000}]'::jsonb,
   TRUE, FALSE, TRUE, 5, ARRAY['lassi','cold'], NULL

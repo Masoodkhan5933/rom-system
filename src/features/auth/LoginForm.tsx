@@ -8,34 +8,35 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { loginSchema, type LoginInput } from '@/schemas';
 import { useAuth } from '@/contexts/auth-context';
+import { roleHome, portalRoles } from '@/lib/rbac/permissions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { UserRole } from '@/types';
 
-interface AuthFormProps {
-  redirectTo?: string;
-  portal?: 'customer' | 'staff' | 'kitchen' | 'admin';
+function resolvePostLoginPath(role: UserRole, redirectTo?: string): string {
+  if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+    for (const [prefix, roles] of Object.entries(portalRoles)) {
+      if (
+        (redirectTo === prefix || redirectTo.startsWith(`${prefix}/`)) &&
+        roles.includes(role)
+      ) {
+        return redirectTo;
+      }
+    }
+    if (
+      redirectTo.startsWith('/checkout') ||
+      redirectTo.startsWith('/orders/') ||
+      redirectTo.startsWith('/menu')
+    ) {
+      return redirectTo;
+    }
+  }
+  return roleHome[role];
 }
 
-const portalAllowedRoles: Record<NonNullable<AuthFormProps['portal']>, UserRole[]> = {
-  customer: ['customer'],
-  staff: ['waiter', 'manager', 'admin', 'superadmin'],
-  kitchen: ['kitchen', 'manager', 'admin', 'superadmin'],
-  admin: ['manager', 'admin', 'superadmin'],
-};
-
-const roleRedirects: Record<UserRole, string> = {
-  customer: '/dashboard',
-  waiter: '/staff',
-  kitchen: '/kitchen',
-  manager: '/admin',
-  admin: '/admin',
-  superadmin: '/admin',
-};
-
-export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
+export function LoginForm({ redirectTo }: { redirectTo?: string }) {
   const router = useRouter();
   const { login } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -50,19 +51,8 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
     setLoading(true);
     try {
       const user = await login(data.email, data.password);
-      const allowed = portalAllowedRoles[portal];
-      if (!allowed.includes(user.role)) {
-        toast.error(
-          portal === 'staff'
-            ? 'This account is not authorized for the staff/waiter portal.'
-            : `This account cannot access the ${portal} portal.`,
-        );
-        await fetch('/api/auth/logout', { method: 'POST' });
-        return;
-      }
       toast.success('Welcome back!');
-      const target = redirectTo ?? roleRedirects[user.role] ?? '/dashboard';
-      router.push(target);
+      router.push(resolvePostLoginPath(user.role, redirectTo));
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Invalid email or password');
@@ -71,28 +61,18 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
     }
   };
 
-  const portalTitles: Record<string, string> = {
-    customer: 'Sign in to your account',
-    staff: 'Staff Portal',
-    kitchen: 'Kitchen Display Login',
-    admin: 'Admin Portal',
-  };
-
   return (
     <Card className="border-white/10 bg-card/60 shadow-xl backdrop-blur-xl">
       <CardHeader className="text-center">
-        <CardTitle className="text-2xl">{portalTitles[portal]}</CardTitle>
+        <CardTitle className="text-2xl">Sign in</CardTitle>
         <CardDescription>
-          {portal === 'customer' ? (
-            <>
-              Don&apos;t have an account?{' '}
-              <Link href="/signup" className="text-violet-600 hover:underline">
-                Sign up
-              </Link>
-            </>
-          ) : (
-            'Enter your staff credentials'
-          )}
+          Customers and staff use the same login. You&apos;ll be taken to your workspace
+          automatically.
+          <br />
+          Don&apos;t have an account?{' '}
+          <Link href="/signup" className="text-violet-600 hover:underline">
+            Sign up
+          </Link>
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -123,15 +103,8 @@ export function LoginForm({ redirectTo, portal = 'customer' }: AuthFormProps) {
           </Button>
         </form>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Demo:{' '}
-          {portal === 'admin'
-            ? 'admin@demo.com'
-            : portal === 'staff'
-              ? 'waiter@demo.com'
-              : portal === 'kitchen'
-                ? 'kitchen@demo.com'
-                : 'customer@demo.com'}{' '}
-          / Demo1234!
+          Demo: customer@demo.com · waiter@demo.com · kitchen@demo.com · admin@demo.com /
+          Demo1234!
         </p>
       </CardContent>
     </Card>

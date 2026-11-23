@@ -46,7 +46,6 @@ export async function getRequestAuth(request: Request): Promise<{
         role: profile.role as UserRole,
         emailVerified: Boolean(authUser.email_confirmed_at),
         phone: profile.phone ?? undefined,
-        walletBalance: profile.wallet_balance,
       },
     };
   }

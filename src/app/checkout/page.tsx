@@ -17,7 +17,7 @@ import { Separator } from '@/components/ui/separator';
 import { formatPrice } from '@/lib/config';
 import type { Address, OrderType, PaymentMethod } from '@/types';
 import { cn } from '@/lib/utils';
-import { Utensils, ShoppingBag, Truck, CreditCard, Banknote, Wallet } from 'lucide-react';
+import { Utensils, ShoppingBag, Truck, CreditCard, Banknote } from 'lucide-react';
 
 const orderTypes: { type: OrderType; label: string; icon: typeof Utensils }[] = [
   { type: 'dine-in', label: 'Dine In', icon: Utensils },
@@ -29,7 +29,6 @@ const paymentMethods: { method: PaymentMethod; label: string; icon: typeof Credi
   { method: 'card', label: 'Card', icon: CreditCard },
   { method: 'cash', label: 'Cash', icon: Banknote },
   { method: 'cod', label: 'Cash on Delivery', icon: Banknote },
-  { method: 'wallet', label: 'Wallet', icon: Wallet },
 ];
 
 export default function CheckoutPage() {
@@ -102,7 +101,7 @@ export default function CheckoutPage() {
           tableNumber: orderType === 'dine-in' ? tableNumber : undefined,
           addressId: orderType === 'delivery' ? addressId : undefined,
           notes,
-          couponCode,
+          couponCode: couponCode || undefined,
           paymentMethod,
           stripePaymentIntentId,
         }),

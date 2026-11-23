@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -21,16 +22,26 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { roleLabels } from '@/lib/config';
+import {
+  assignableRolesFor,
+  canManageTarget,
+  canManageUsers,
+  roleLabels,
+} from '@/lib/rbac/permissions';
 import { toast } from 'sonner';
 import type { ProfileUser, UserRole } from '@/types';
 import { Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 
 export default function AdminUsersPage() {
+  const router = useRouter();
   const { user: actor } = useAuth();
   const [users, setUsers] = useState<ProfileUser[]>([]);
   const [open, setOpen] = useState(false);
+  const assignable = useMemo(
+    () => (actor?.role ? assignableRolesFor(actor.role) : []),
+    [actor?.role],
+  );
   const [form, setForm] = useState({
     email: '',
     password: 'Demo1234!',
@@ -39,13 +50,26 @@ export default function AdminUsersPage() {
     role: 'waiter' as UserRole,
   });
 
+  useEffect(() => {
+    if (actor && !canManageUsers(actor.role)) {
+      router.replace('/admin');
+    }
+  }, [actor, router]);
+
+  useEffect(() => {
+    if (assignable.length && !assignable.includes(form.role)) {
+      setForm((f) => ({ ...f, role: assignable[0] }));
+    }
+  }, [assignable, form.role]);
+
   const load = () =>
     fetch('/api/users')
       .then((r) => r.json())
       .then((d) => setUsers(d.users ?? []));
+
   useEffect(() => {
-    load();
-  }, []);
+    if (actor && canManageUsers(actor.role)) load();
+  }, [actor]);
 
   const updateRole = async (userId: string, role: UserRole) => {
     const res = await fetch('/api/users', {
@@ -79,7 +103,7 @@ export default function AdminUsersPage() {
   };
 
   const remove = async (id: string) => {
-    if (!confirm('Delete this user?')) return;
+    if (!confirm('Delete this user? This cannot be undone.')) return;
     const res = await fetch(`/api/users?id=${id}`, { method: 'DELETE' });
     const data = await res.json();
     if (!res.ok) {
@@ -90,9 +114,20 @@ export default function AdminUsersPage() {
     load();
   };
 
+  if (!actor || !canManageUsers(actor.role)) {
+    return null;
+  }
+
   return (
     <DashboardLayout role="admin">
-      <PageHeader title="User Management" description="RBAC — assign roles securely">
+      <PageHeader
+        title="User Management"
+        description={
+          actor.role === 'superadmin'
+            ? 'Manage admins, managers, and staff. Superadmins are never listed for others.'
+            : 'Manage managers and staff. Admins and Superadmins are hidden and protected.'
+        }
+      >
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button className="bg-gradient-to-r from-violet-600 to-indigo-600">
@@ -144,19 +179,18 @@ export default function AdminUsersPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(roleLabels)
-                      .filter(([value]) =>
-                        actor?.role === 'superadmin' ? true : !['superadmin', 'admin'].includes(value),
-                      )
-                      .map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
+                    {assignable.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {roleLabels[value]}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-              <Button onClick={createUser} className="w-full bg-gradient-to-r from-violet-600 to-indigo-600">
+              <Button
+                onClick={createUser}
+                className="w-full bg-gradient-to-r from-violet-600 to-indigo-600"
+              >
                 Create
               </Button>
             </div>
@@ -170,46 +204,53 @@ export default function AdminUsersPage() {
               <th className="p-4">Name</th>
               <th className="p-4">Email</th>
               <th className="p-4">Role</th>
-              <th className="p-4">Wallet</th>
               <th className="p-4" />
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => (
-              <tr key={user.id} className="border-b border-border/30">
-                <td className="p-4 font-medium">
-                  {user.firstName} {user.lastName}
-                </td>
-                <td className="p-4">{user.email}</td>
-                <td className="p-4">
-                  <Select
-                    value={user.role}
-                    onValueChange={(v) => updateRole(user.id, v as UserRole)}
-                  >
-                    <SelectTrigger className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(roleLabels).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </td>
-                <td className="p-4">
-                  <Badge variant="secondary">
-                    Rs. {Math.round(user.walletBalance / 100).toLocaleString('en-PK')}
-                  </Badge>
-                </td>
-                <td className="p-4">
-                  <Button size="icon" variant="ghost" onClick={() => remove(user.id)}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </td>
-              </tr>
-            ))}
+            {users.map((user) => {
+              const manageable = canManageTarget(actor.role, user.role);
+              const isSelf = user.id === actor.id;
+              return (
+                <tr key={user.id} className="border-b border-border/30">
+                  <td className="p-4 font-medium">
+                    {user.firstName} {user.lastName}
+                    {isSelf ? (
+                      <span className="ml-2 text-xs text-muted-foreground">(you)</span>
+                    ) : null}
+                  </td>
+                  <td className="p-4">{user.email}</td>
+                  <td className="p-4">
+                    {manageable && !isSelf ? (
+                      <Select
+                        value={user.role}
+                        onValueChange={(v) => updateRole(user.id, v as UserRole)}
+                      >
+                        <SelectTrigger className="w-44">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {assignable.map((value) => (
+                            <SelectItem key={value} value={value}>
+                              {roleLabels[value]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Badge variant="secondary">{roleLabels[user.role]}</Badge>
+                    )}
+                  </td>
+                  <td className="p-4">
+                    {manageable && !isSelf ? (
+                      <Button size="icon" variant="ghost" onClick={() => remove(user.id)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

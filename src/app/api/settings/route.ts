@@ -55,6 +55,20 @@ export async function PATCH(request: Request) {
       if (!can(user?.role, 'settings:manage')) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
+      const landingKeys = [
+        'name',
+        'tagline',
+        'heroEyebrow',
+        'heroTitle',
+        'heroSubtitle',
+        'featuredTitle',
+        'featuredSubtitle',
+      ] as const;
+      const wantsLanding = landingKeys.some((k) => body[k] !== undefined);
+      if (wantsLanding && !can(user?.role, 'landing:manage')) {
+        // Strip branding/landing fields — managers/admins may still update ops fields
+        for (const k of landingKeys) delete body[k];
+      }
       const settings = await updateSettings(body);
       return NextResponse.json({ settings });
     }

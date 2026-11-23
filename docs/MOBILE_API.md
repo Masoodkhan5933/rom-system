@@ -113,7 +113,7 @@ Web admin can also use `POST /api/upload` (cookie session, same form fields, fla
   "addressId": "...",
   "notes": "",
   "couponCode": "WELCOME20",
-  "paymentMethod": "card|cash|cod|wallet",
+  "paymentMethod": "card|cash|cod",
   "stripePaymentIntentId": "pi_..."
 }
 ```

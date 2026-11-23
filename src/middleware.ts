@@ -16,19 +16,11 @@ const publicExact = new Set([
   '/forgot-password',
   '/reset-password',
   '/verify-email',
-  '/staff/login',
-  '/kitchen/login',
-  '/admin/login',
 ]);
 
-const authRoutes = new Set([
-  '/login',
-  '/signup',
-  '/forgot-password',
-  '/staff/login',
-  '/kitchen/login',
-  '/admin/login',
-]);
+const authRoutes = new Set(['/login', '/signup', '/forgot-password']);
+
+const legacyLoginPaths = new Set(['/admin/login', '/staff/login', '/kitchen/login']);
 
 function isPublic(pathname: string) {
   if (publicExact.has(pathname)) return true;
@@ -37,15 +29,6 @@ function isPublic(pathname: string) {
 }
 
 function requiredRoles(pathname: string): UserRole[] | null {
-  // Portal login pages must stay public (e.g. /admin/login, /staff/login)
-  if (
-    pathname === '/admin/login' ||
-    pathname === '/staff/login' ||
-    pathname === '/kitchen/login'
-  ) {
-    return null;
-  }
-
   for (const [prefix, roles] of Object.entries(portalRoles)) {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return roles;
   }
@@ -53,13 +36,6 @@ function requiredRoles(pathname: string): UserRole[] | null {
     return ['customer', 'waiter', 'kitchen', 'manager', 'admin', 'superadmin'];
   }
   return null;
-}
-
-function portalLoginPath(pathname: string): string {
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) return '/admin/login';
-  if (pathname === '/staff' || pathname.startsWith('/staff/')) return '/staff/login';
-  if (pathname === '/kitchen' || pathname.startsWith('/kitchen/')) return '/kitchen/login';
-  return '/login';
 }
 
 export async function middleware(request: NextRequest) {
@@ -71,6 +47,13 @@ export async function middleware(request: NextRequest) {
     pathname.includes('.')
   ) {
     return NextResponse.next();
+  }
+
+  // Old portal logins → single /login (preserve redirect if present)
+  if (legacyLoginPaths.has(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    return NextResponse.redirect(url);
   }
 
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -93,7 +76,6 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(roleHome[role], request.url));
   }
 
-  // Allow unauthenticated access to public/auth pages (including portal logins)
   if (isPublic(pathname) || authRoutes.has(pathname)) {
     return supabaseResponse;
   }
@@ -101,7 +83,7 @@ export async function middleware(request: NextRequest) {
   const roles = requiredRoles(pathname);
   if (roles) {
     if (!user || !role) {
-      const loginUrl = new URL(portalLoginPath(pathname), request.url);
+      const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
       return NextResponse.redirect(loginUrl);
     }

@@ -46,22 +46,52 @@ export const portalRoles: Record<string, UserRole[]> = {
   '/admin': ['manager', 'admin', 'superadmin'],
 };
 
-export function canManageUsers(actor: UserRole): boolean {
-  return ADMIN_PLUS.includes(actor);
+/** Who can open Users management UI / API */
+export function canManageUsers(actor: UserRole | null | undefined): boolean {
+  return actor === 'superadmin' || actor === 'admin';
 }
 
-export function canAssignRole(actor: UserRole, target: UserRole): boolean {
-  if (actor === 'superadmin') return true;
+/**
+ * Roles the actor is allowed to SEE in the users list.
+ * - superadmin: everyone
+ * - admin: never sees superadmin or other admins (only staff + customers)
+ * - others: none
+ */
+export function visibleRolesFor(actor: UserRole): UserRole[] {
+  if (actor === 'superadmin') return [...ALL_ROLES];
+  if (actor === 'admin') return ['manager', 'waiter', 'kitchen', 'customer'];
+  return [];
+}
+
+/** Roles the actor may assign when creating/updating users */
+export function assignableRolesFor(actor: UserRole): UserRole[] {
+  if (actor === 'superadmin') {
+    return ['admin', 'manager', 'waiter', 'kitchen', 'customer'];
+  }
   if (actor === 'admin') {
-    return !['superadmin', 'admin'].includes(target);
+    return ['manager', 'waiter', 'kitchen', 'customer'];
+  }
+  return [];
+}
+
+/** Whether actor may change/delete a user who currently has targetRole */
+export function canManageTarget(actor: UserRole, targetRole: UserRole): boolean {
+  if (actor === 'superadmin') {
+    // Superadmin manages everyone except other superadmins (protect the top role)
+    return targetRole !== 'superadmin';
+  }
+  if (actor === 'admin') {
+    return !['superadmin', 'admin'].includes(targetRole);
   }
   return false;
 }
 
+export function canAssignRole(actor: UserRole, target: UserRole): boolean {
+  return assignableRolesFor(actor).includes(target);
+}
+
 export function canDeleteUser(actor: UserRole, target: UserRole): boolean {
-  if (actor === 'superadmin') return target !== 'superadmin';
-  if (actor === 'admin') return !ADMIN_PLUS.includes(target);
-  return false;
+  return canManageTarget(actor, target);
 }
 
 export function hasRole(userRole: UserRole | null | undefined, allowed: UserRole[]): boolean {
@@ -78,6 +108,7 @@ export type Permission =
   | 'users:manage'
   | 'coupons:manage'
   | 'settings:manage'
+  | 'landing:manage'
   | 'reports:read'
   | 'tables:manage'
   | 'analytics:read';
@@ -92,6 +123,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'users:manage',
     'coupons:manage',
     'settings:manage',
+    'landing:manage',
     'reports:read',
     'tables:manage',
     'analytics:read',

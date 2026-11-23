@@ -1,12 +1,12 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Star, Clock, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { RemoteImage } from '@/components/shared/RemoteImage';
 import { formatPrice } from '@/lib/config';
 import { useCartStore } from '@/stores/cart-store';
 import type { MenuItem } from '@/types';
@@ -47,13 +47,11 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
     >
       <Card className="group overflow-hidden border-white/10 bg-card/60 backdrop-blur-sm transition-all hover:shadow-xl">
         <div className="relative aspect-[4/3] overflow-hidden">
-          <Image
+          <RemoteImage
             src={item.image}
             alt={item.name}
             fill
-            unoptimized
             className="object-cover transition-transform duration-500 group-hover:scale-105"
-            sizes="(max-width: 768px) 100vw, 300px"
           />
           {item.isPopular && !outOfStock && (
             <Badge className="absolute left-3 top-3 bg-violet-600">Popular</Badge>

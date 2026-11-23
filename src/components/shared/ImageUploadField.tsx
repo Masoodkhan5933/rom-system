@@ -1,10 +1,10 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RemoteImage } from '@/components/shared/RemoteImage';
 import { toast } from 'sonner';
 import { Loader2, Upload } from 'lucide-react';
 
@@ -88,7 +88,7 @@ export function ImageUploadField({
 
       {value ? (
         <div className="relative mx-auto h-32 w-full max-w-xs overflow-hidden rounded-xl border border-white/10">
-          <Image src={value} alt="Preview" fill className="object-cover" unoptimized />
+          <RemoteImage src={value} alt="Preview" fill className="object-cover" />
         </div>
       ) : null}
     </div>

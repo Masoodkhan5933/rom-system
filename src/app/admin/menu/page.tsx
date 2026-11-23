@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StockAlertsBanner } from '@/components/shared/StockAlertsBanner';
+import { RemoteImage } from '@/components/shared/RemoteImage';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -414,7 +414,7 @@ export default function AdminMenuPage() {
             className="flex gap-4 rounded-2xl border border-white/10 bg-card/60 p-4 backdrop-blur-sm"
           >
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-              <Image src={item.image} alt={item.name} fill className="object-cover" unoptimized />
+              <RemoteImage src={item.image} alt={item.name} fill className="object-cover" />
             </div>
             <div className="flex-1">
               <div className="flex items-start justify-between gap-2">

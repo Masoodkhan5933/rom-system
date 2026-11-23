@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import MarketingNavbar from '@/components/layout/MarketingNavbar';
@@ -14,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { RemoteImage } from '@/components/shared/RemoteImage';
 import { formatPrice, siteConfig } from '@/lib/config';
 import type { MenuItem } from '@/types';
 
@@ -106,12 +106,11 @@ export default function CartPage() {
                 <Card key={key} className="border-white/10 bg-card/60 backdrop-blur-sm">
                   <CardContent className="flex gap-4 p-4">
                     <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl">
-                      <Image
+                      <RemoteImage
                         src={menuItem.image}
                         alt={menuItem.name}
                         fill
                         className="object-cover"
-                        unoptimized
                       />
                     </div>
                     <div className="flex flex-1 flex-col">

@@ -1,9 +1,9 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
+import { RemoteImage } from '@/components/shared/RemoteImage';
 import type { MenuCategory } from '@/types';
 
 export function CategoriesSection({ categories }: { categories: MenuCategory[] }) {
@@ -28,13 +28,11 @@ export function CategoriesSection({ categories }: { categories: MenuCategory[] }
                 className="group relative block overflow-hidden rounded-2xl"
               >
                 <div className="relative aspect-[4/3]">
-                  <Image
+                  <RemoteImage
                     src={cat.image}
                     alt={cat.name}
                     fill
-                    unoptimized
                     className="object-cover transition-transform duration-500 group-hover:scale-110"
-                    sizes="300px"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                   <div className="absolute bottom-0 p-5">

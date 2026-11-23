@@ -37,6 +37,15 @@ function isPublic(pathname: string) {
 }
 
 function requiredRoles(pathname: string): UserRole[] | null {
+  // Portal login pages must stay public (e.g. /admin/login, /staff/login)
+  if (
+    pathname === '/admin/login' ||
+    pathname === '/staff/login' ||
+    pathname === '/kitchen/login'
+  ) {
+    return null;
+  }
+
   for (const [prefix, roles] of Object.entries(portalRoles)) {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return roles;
   }
@@ -44,6 +53,13 @@ function requiredRoles(pathname: string): UserRole[] | null {
     return ['customer', 'waiter', 'kitchen', 'manager', 'admin', 'superadmin'];
   }
   return null;
+}
+
+function portalLoginPath(pathname: string): string {
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return '/admin/login';
+  if (pathname === '/staff' || pathname.startsWith('/staff/')) return '/staff/login';
+  if (pathname === '/kitchen' || pathname.startsWith('/kitchen/')) return '/kitchen/login';
+  return '/login';
 }
 
 export async function middleware(request: NextRequest) {
@@ -77,17 +93,22 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(roleHome[role], request.url));
   }
 
+  // Allow unauthenticated access to public/auth pages (including portal logins)
+  if (isPublic(pathname) || authRoutes.has(pathname)) {
+    return supabaseResponse;
+  }
+
   const roles = requiredRoles(pathname);
   if (roles) {
     if (!user || !role) {
-      const loginUrl = new URL('/login', request.url);
+      const loginUrl = new URL(portalLoginPath(pathname), request.url);
       loginUrl.searchParams.set('redirect', pathname);
       return NextResponse.redirect(loginUrl);
     }
     if (!roles.includes(role)) {
       return NextResponse.redirect(new URL(roleHome[role], request.url));
     }
-  } else if (!isPublic(pathname) && pathname.startsWith('/orders/') && !user) {
+  } else if (pathname.startsWith('/orders/') && !user) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 

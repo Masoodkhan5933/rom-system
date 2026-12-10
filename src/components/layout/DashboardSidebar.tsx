@@ -46,6 +46,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
   manager: [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
+    { href: '/admin/staff', label: 'Staff', icon: ConciergeBell },
     { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
     { href: '/admin/inventory', label: 'Inventory', icon: Package },
     { href: '/admin/coupons', label: 'Coupons', icon: Ticket },
@@ -56,6 +57,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
   admin: [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
+    { href: '/admin/staff', label: 'Staff', icon: ConciergeBell },
     { href: '/admin/users', label: 'Users', icon: Users },
     { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
     { href: '/admin/inventory', label: 'Inventory', icon: Package },
@@ -67,6 +69,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
   superadmin: [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
+    { href: '/admin/staff', label: 'Staff', icon: ConciergeBell },
     { href: '/admin/users', label: 'Users', icon: Users },
     { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
     { href: '/admin/inventory', label: 'Inventory', icon: Package },

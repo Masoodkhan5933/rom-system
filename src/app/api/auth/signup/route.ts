@@ -2,10 +2,19 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { mapProfile } from '@/lib/mappers';
+import { formatPkPhone, normalizePkPhone, PK_PHONE_ERROR } from '@/lib/phone';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    let phone: string | null = null;
+    if (typeof body.phone === 'string' && body.phone.trim() && body.phone.trim() !== '+92') {
+      const normalized = normalizePkPhone(body.phone);
+      if (!normalized) {
+        return NextResponse.json({ error: PK_PHONE_ERROR }, { status: 400 });
+      }
+      phone = formatPkPhone(normalized);
+    }
     const supabase = await createClient();
     const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
     const { data, error } = await supabase.auth.signUp({
@@ -16,7 +25,7 @@ export async function POST(request: Request) {
         data: {
           first_name: body.firstName,
           last_name: body.lastName,
-          phone: body.phone,
+          phone,
           role: 'customer',
         },
       },
@@ -31,7 +40,7 @@ export async function POST(request: Request) {
         .update({
           first_name: body.firstName,
           last_name: body.lastName,
-          phone: body.phone ?? null,
+          phone,
           role: 'customer',
         })
         .eq('id', data.user.id);

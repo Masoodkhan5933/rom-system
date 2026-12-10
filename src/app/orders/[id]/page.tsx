@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { formatPrice } from '@/lib/config';
+import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import { useCartStore } from '@/stores/cart-store';
 import { toast } from 'sonner';
 
@@ -67,9 +68,12 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
               Placed {new Date(order.createdAt).toLocaleString()}
             </p>
           </div>
-          <Badge className={statusColors[order.status] ?? ''}>
-            {order.status.replace(/-/g, ' ')}
-          </Badge>
+          <div className="flex flex-col items-end gap-2">
+            <Badge className={statusColors[order.status] ?? ''}>
+              {order.status.replace(/-/g, ' ')}
+            </Badge>
+            <PrintReceiptButton order={order} />
+          </div>
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-2">

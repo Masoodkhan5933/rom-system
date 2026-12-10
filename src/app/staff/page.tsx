@@ -11,6 +11,7 @@ import { formatPrice } from '@/lib/config';
 import { cn } from '@/lib/utils';
 import type { Order, OrderStatus } from '@/types';
 import { Clock, ChefHat } from 'lucide-react';
+import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 
 const statusActions: Record<string, OrderStatus[]> = {
   pending: ['confirmed', 'cancelled'],
@@ -75,6 +76,7 @@ export default function StaffDashboard() {
                 <span>Total</span>
                 <span>{formatPrice(order.total)}</span>
               </div>
+              <PrintReceiptButton order={order} />
               <div className="flex flex-wrap gap-2 pt-2">
                 {(statusActions[order.status] ?? []).map((status) => (
                   <Button key={status} size="sm" variant={status === 'cancelled' ? 'destructive' : 'default'} onClick={() => updateStatus(order.id, status)} className={status !== 'cancelled' ? 'bg-gradient-to-r from-violet-600 to-indigo-600' : ''}>

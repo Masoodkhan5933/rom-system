@@ -111,7 +111,8 @@ export type Permission =
   | 'landing:manage'
   | 'reports:read'
   | 'tables:manage'
-  | 'analytics:read';
+  | 'analytics:read'
+  | 'staff:read';
 
 const rolePermissions: Record<UserRole, Permission[]> = {
   superadmin: [
@@ -127,6 +128,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'reports:read',
     'tables:manage',
     'analytics:read',
+    'staff:read',
   ],
   admin: [
     'menu:manage',
@@ -140,10 +142,9 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'reports:read',
     'tables:manage',
     'analytics:read',
+    'staff:read',
   ],
   manager: [
-    'menu:manage',
-    'inventory:manage',
     'inventory:read',
     'orders:manage',
     'orders:kitchen',
@@ -152,6 +153,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'reports:read',
     'tables:manage',
     'analytics:read',
+    'staff:read',
   ],
   waiter: ['orders:manage', 'tables:manage', 'inventory:read'],
   kitchen: ['orders:kitchen', 'inventory:read'],

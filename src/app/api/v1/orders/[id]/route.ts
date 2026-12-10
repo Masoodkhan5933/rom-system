@@ -1,8 +1,8 @@
-import { getOrderById, updateOrderStatus } from '@/services/order-service';
+import { adjustOrderItem, getOrderById, updateOrderStatus } from '@/services/order-service';
 import { getRequestAuth } from '@/lib/api/auth';
 import { apiOk, apiError } from '@/lib/api/response';
-import { orderStatusSchema } from '@/schemas';
-import { STAFF_ROLES } from '@/lib/rbac/permissions';
+import { orderItemAdjustmentSchema, orderStatusSchema } from '@/schemas';
+import { MANAGER_PLUS, STAFF_ROLES } from '@/lib/rbac/permissions';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,6 +28,19 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (!user || !STAFF_ROLES.includes(user.role)) return apiError('Forbidden', 403);
     const { id } = await ctx.params;
     const body = await request.json();
+    if (body?.action === 'adjust-item') {
+      if (!MANAGER_PLUS.includes(user.role)) return apiError('Forbidden', 403);
+      const parsed = orderItemAdjustmentSchema.safeParse(body);
+      if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? 'Invalid', 400);
+      const order = await adjustOrderItem(
+        id,
+        parsed.data.itemId,
+        parsed.data.adjustment,
+        parsed.data.note,
+        user.id,
+      );
+      return apiOk({ order });
+    }
     const parsed = orderStatusSchema.safeParse(body);
     if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? 'Invalid', 400);
     const order = await updateOrderStatus(id, parsed.data.status, parsed.data.note, user.id);

@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { createClient, hasSupabaseConfig } from '@/lib/supabase/client';
 import type { Order, OrderStatus } from '@/types';
 import { Flame, Volume2, VolumeX } from 'lucide-react';
+import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import { toast } from 'sonner';
 
 const columns: { status: OrderStatus; label: string; color: string }[] = [
@@ -138,7 +139,8 @@ export default function KitchenDashboard() {
                       {order.notes && (
                         <p className="mt-2 text-xs text-amber-600">Note: {order.notes}</p>
                       )}
-                      <div className="mt-3 flex gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <PrintReceiptButton order={order} className="flex-1" />
                         {col.status === 'confirmed' && (
                           <Button
                             size="sm"

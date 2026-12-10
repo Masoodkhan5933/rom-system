@@ -7,6 +7,7 @@ import type {
   Coupon,
   Ingredient,
   Order,
+  OrderItemAdjustment,
   OrderStatus,
   RestaurantSettings,
   RestaurantTable,
@@ -19,6 +20,8 @@ import {
   restoreInventoryForOrder,
 } from '@/services/inventory-recipe-service';
 import { unitKindFor } from '@/lib/inventory-units';
+import { formatPkPhone, normalizePkPhone, PK_PHONE_ERROR } from '@/lib/phone';
+import { writeAdjustmentMarker } from '@/lib/order-adjustment';
 
 export async function getSettings(): Promise<RestaurantSettings> {
   const supabase = createAdminClient();
@@ -62,7 +65,11 @@ export async function updateSettings(
   if (patch.tagline !== undefined) payload.tagline = patch.tagline;
   if (patch.email !== undefined) payload.email = patch.email;
   if (patch.supportEmail !== undefined) payload.support_email = patch.supportEmail;
-  if (patch.phone !== undefined) payload.phone = patch.phone;
+  if (patch.phone !== undefined) {
+    const normalized = normalizePkPhone(patch.phone);
+    if (!normalized) throw new Error(PK_PHONE_ERROR);
+    payload.phone = formatPkPhone(normalized);
+  }
   if (patch.address !== undefined) payload.address = patch.address;
   if (patch.taxRate !== undefined) payload.tax_rate = patch.taxRate;
   if (patch.deliveryFee !== undefined) payload.delivery_fee = patch.deliveryFee;
@@ -146,6 +153,32 @@ export async function createOrder(
 ): Promise<Order> {
   const supabase = createAdminClient();
   const settings = await getSettings();
+
+  if (input.type === 'delivery' && input.paymentMethod !== 'cod') {
+    throw new Error('Delivery orders are paid cash on delivery only');
+  }
+  if (input.type !== 'delivery' && input.paymentMethod === 'cod') {
+    throw new Error('Cash on delivery is only available for delivery');
+  }
+
+  let customerName = input.customerName;
+  let customerEmail = input.customerEmail;
+  const customerPhone = input.customerPhone;
+  if (userId) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('first_name, last_name, email, phone')
+      .eq('id', userId)
+      .maybeSingle();
+    if (profile) {
+      customerName = `${profile.first_name} ${profile.last_name}`.trim();
+      customerEmail = profile.email;
+      if (profile.phone !== customerPhone) {
+        await supabase.from('profiles').update({ phone: customerPhone }).eq('id', userId);
+      }
+    }
+  }
+
   // Block checkout when recipe ingredients are short for ordered quantities
   await assertStockForCart(
     input.items.map((i) => ({ menuItemId: i.menuItemId, quantity: i.quantity })),
@@ -183,6 +216,8 @@ export async function createOrder(
         city: input.deliveryAddress.city,
         postcode: input.deliveryAddress.postcode,
         isDefault: input.deliveryAddress.isDefault ?? false,
+        latitude: input.deliveryAddress.latitude,
+        longitude: input.deliveryAddress.longitude,
       }
     : null;
   if (input.addressId && userId) {
@@ -193,16 +228,7 @@ export async function createOrder(
       .eq('user_id', userId)
       .maybeSingle();
     if (addr) {
-      deliveryAddress = {
-        id: addr.id,
-        userId: addr.user_id,
-        label: addr.label,
-        line1: addr.line1,
-        line2: addr.line2 ?? undefined,
-        city: addr.city,
-        postcode: addr.postcode,
-        isDefault: addr.is_default,
-      };
+      deliveryAddress = mapAddressRow(addr);
     }
   }
 
@@ -217,9 +243,9 @@ export async function createOrder(
     .insert({
       order_number: orderNumber,
       user_id: userId ?? null,
-      customer_name: input.customerName,
-      customer_email: input.customerEmail,
-      customer_phone: input.customerPhone,
+      customer_name: customerName,
+      customer_email: customerEmail,
+      customer_phone: customerPhone,
       type: input.type,
       status: 'pending',
       subtotal,
@@ -611,6 +637,58 @@ export async function getAnalytics(): Promise<AnalyticsSummary> {
   };
 }
 
+const PIN_MARKER = /\[\[pin:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]\]\s?/;
+
+function splitPin(line2: string | null | undefined): {
+  line2?: string;
+  latitude?: number;
+  longitude?: number;
+} {
+  if (!line2) return {};
+  const match = line2.match(PIN_MARKER);
+  if (!match) return { line2 };
+  const rest = line2.slice(match[0].length).trim();
+  return {
+    line2: rest || undefined,
+    latitude: Number(match[1]),
+    longitude: Number(match[2]),
+  };
+}
+
+function withPin(line2: string | null | undefined, latitude?: number, longitude?: number): string | null {
+  const clean = (line2 ?? '').replace(PIN_MARKER, '').trim();
+  if (latitude == null || longitude == null) return clean || null;
+  const prefix = `[[pin:${latitude},${longitude}]]`;
+  return clean ? `${prefix} ${clean}` : prefix;
+}
+
+function mapAddressRow(row: {
+  id: string;
+  user_id: string;
+  label: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  postcode: string;
+  is_default: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+}): Address {
+  const pin = splitPin(row.line2);
+  return {
+    id: row.id,
+    userId: row.user_id,
+    label: row.label,
+    line1: row.line1,
+    line2: pin.line2,
+    city: row.city,
+    postcode: row.postcode,
+    isDefault: row.is_default,
+    latitude: row.latitude ?? pin.latitude,
+    longitude: row.longitude ?? pin.longitude,
+  };
+}
+
 export async function getUserAddresses(userId: string): Promise<Address[]> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
@@ -619,16 +697,7 @@ export async function getUserAddresses(userId: string): Promise<Address[]> {
     .eq('user_id', userId)
     .order('is_default', { ascending: false });
   if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    userId: row.user_id,
-    label: row.label,
-    line1: row.line1,
-    line2: row.line2 ?? undefined,
-    city: row.city,
-    postcode: row.postcode,
-    isDefault: row.is_default,
-  }));
+  return (data ?? []).map(mapAddressRow);
 }
 
 export async function createAddress(
@@ -639,30 +708,78 @@ export async function createAddress(
   if (input.isDefault) {
     await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId);
   }
-  const { data, error } = await supabase
+  const row = {
+    user_id: userId,
+    label: input.label,
+    line1: input.line1,
+    line2: input.line2 ?? null,
+    city: input.city,
+    postcode: input.postcode,
+    is_default: input.isDefault,
+    latitude: input.latitude ?? null,
+    longitude: input.longitude ?? null,
+  };
+  let { data, error } = await supabase.from('addresses').insert(row).select('*').single();
+  if (error && /latitude|longitude/i.test(error.message)) {
+    const { latitude: _lat, longitude: _lng, ...withoutPin } = row;
+    const retry = await supabase
+      .from('addresses')
+      .insert({
+        ...withoutPin,
+        line2: withPin(input.line2, input.latitude, input.longitude),
+      })
+      .select('*')
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+  if (error || !data) throw new Error(error?.message ?? 'Failed to save address');
+  return mapAddressRow(data);
+}
+
+export async function updateAddress(
+  userId: string,
+  id: string,
+  input: Omit<Address, 'id' | 'userId'>,
+): Promise<Address> {
+  const supabase = createAdminClient();
+  if (input.isDefault) {
+    await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId);
+  }
+  const row = {
+    label: input.label,
+    line1: input.line1,
+    line2: input.line2 ?? null,
+    city: input.city,
+    postcode: input.postcode,
+    is_default: input.isDefault,
+    latitude: input.latitude ?? null,
+    longitude: input.longitude ?? null,
+  };
+  let { data, error } = await supabase
     .from('addresses')
-    .insert({
-      user_id: userId,
-      label: input.label,
-      line1: input.line1,
-      line2: input.line2 ?? null,
-      city: input.city,
-      postcode: input.postcode,
-      is_default: input.isDefault,
-    })
+    .update(row)
+    .eq('id', id)
+    .eq('user_id', userId)
     .select('*')
     .single();
-  if (error) throw new Error(error.message);
-  return {
-    id: data.id,
-    userId: data.user_id,
-    label: data.label,
-    line1: data.line1,
-    line2: data.line2 ?? undefined,
-    city: data.city,
-    postcode: data.postcode,
-    isDefault: data.is_default,
-  };
+  if (error && /latitude|longitude/i.test(error.message)) {
+    const { latitude: _lat, longitude: _lng, ...withoutPin } = row;
+    const retry = await supabase
+      .from('addresses')
+      .update({
+        ...withoutPin,
+        line2: withPin(input.line2, input.latitude, input.longitude),
+      })
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('*')
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+  if (error || !data) throw new Error(error?.message ?? 'Failed to update address');
+  return mapAddressRow(data);
 }
 
 export async function deleteAddress(userId: string, id: string): Promise<void> {
@@ -699,6 +816,145 @@ export async function toggleFavorite(userId: string, menuItemId: string): Promis
     await supabase.from('favorites').insert({ user_id: userId, menu_item_id: menuItemId });
   }
   return getFavoriteIds(userId);
+}
+
+export async function adjustOrderItem(
+  orderId: string,
+  itemId: string,
+  adjustment: OrderItemAdjustment,
+  note: string | undefined,
+  actorId: string,
+): Promise<Order> {
+  const supabase = createAdminClient();
+  const order = await getOrderById(orderId);
+  if (!order) throw new Error('Order not found');
+  const item = order.items.find((i) => i.id === itemId);
+  if (!item) throw new Error('Item not found');
+
+  const original = item.originalSubtotal && item.originalSubtotal > 0
+    ? item.originalSubtotal
+    : item.subtotal;
+  const nextSubtotal = adjustment === 'none' ? original : 0;
+  const cleanNotes = item.notes?.trim() || null;
+  const { error } = await supabase
+    .from('order_items')
+    .update({
+      adjustment,
+      adjustment_note: note?.trim() ? note.trim() : null,
+      original_subtotal: original,
+      subtotal: nextSubtotal,
+      notes: cleanNotes,
+    })
+    .eq('id', itemId)
+    .eq('order_id', orderId);
+  if (error && /adjustment|original_subtotal|schema cache/i.test(error.message)) {
+    const { error: fallbackError } = await supabase
+      .from('order_items')
+      .update({
+        subtotal: nextSubtotal,
+        notes: writeAdjustmentMarker(adjustment, original, note, item.notes),
+      })
+      .eq('id', itemId)
+      .eq('order_id', orderId);
+    if (fallbackError) throw new Error(fallbackError.message);
+  } else if (error) {
+    throw new Error(error.message);
+  }
+
+  const refreshed = await getOrderById(orderId);
+  if (!refreshed) throw new Error('Order not found');
+  const subtotal = refreshed.items.reduce((sum, line) => sum + line.subtotal, 0);
+  const settings = await getSettings();
+  const discount = Math.min(order.discount, subtotal);
+  const taxable = Math.max(0, subtotal - discount);
+  const tax = Math.round(taxable * settings.taxRate);
+  const deliveryFee =
+    order.type === 'delivery'
+      ? taxable >= settings.freeDeliveryThreshold
+        ? 0
+        : settings.deliveryFee
+      : 0;
+  const total = taxable + tax + deliveryFee;
+
+  const { error: orderError } = await supabase
+    .from('orders')
+    .update({ subtotal, tax, discount, delivery_fee: deliveryFee, total })
+    .eq('id', orderId);
+  if (orderError) throw new Error(orderError.message);
+
+  const label =
+    adjustment === 'returned'
+      ? 'Item returned'
+      : adjustment === 'comped'
+        ? 'Item made free'
+        : 'Item charge restored';
+  await supabase.from('order_status_events').insert({
+    order_id: orderId,
+    status: order.status,
+    note: `${label}: ${item.name}${note?.trim() ? ` — ${note.trim()}` : ''}`,
+    created_by: actorId,
+  });
+
+  const updated = await getOrderById(orderId);
+  if (!updated) throw new Error('Order not found');
+  return updated;
+}
+
+export interface StaffPerformance {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  phone?: string;
+  ordersHandled: number;
+  ordersCompleted: number;
+  activeOrders: number;
+  revenue: number;
+}
+
+export async function getStaffPerformance(): Promise<StaffPerformance[]> {
+  const supabase = createAdminClient();
+  const { data: people, error } = await supabase
+    .from('profiles')
+    .select('id, email, first_name, last_name, role, phone')
+    .in('role', ['waiter', 'kitchen', 'manager']);
+  if (error) throw new Error(error.message);
+
+  const [{ data: orders }, { data: events }] = await Promise.all([
+    supabase.from('orders').select('id, assigned_waiter_id, status, total'),
+    supabase.from('order_status_events').select('order_id, created_by'),
+  ]);
+
+  const orderById = new Map((orders ?? []).map((o) => [o.id, o]));
+  const completed = new Set(['completed', 'delivered']);
+  const active = new Set(['pending', 'confirmed', 'preparing', 'ready', 'out-for-delivery']);
+
+  return (people ?? [])
+    .map((person) => {
+      const touched = new Set<string>();
+      for (const order of orders ?? []) {
+        if (order.assigned_waiter_id === person.id) touched.add(order.id);
+      }
+      for (const event of events ?? []) {
+        if (event.created_by === person.id && event.order_id) touched.add(event.order_id);
+      }
+      const handled = [...touched]
+        .map((id) => orderById.get(id))
+        .filter((order): order is NonNullable<typeof order> => Boolean(order));
+      const done = handled.filter((order) => completed.has(order.status));
+      return {
+        id: person.id,
+        name: `${person.first_name} ${person.last_name}`.trim(),
+        email: person.email,
+        role: person.role,
+        phone: person.phone ?? undefined,
+        ordersHandled: handled.length,
+        ordersCompleted: done.length,
+        activeOrders: handled.filter((order) => active.has(order.status)).length,
+        revenue: done.reduce((sum, order) => sum + (order.total ?? 0), 0),
+      };
+    })
+    .sort((a, b) => b.ordersHandled - a.ordersHandled || b.revenue - a.revenue);
 }
 
 export async function createContactMessage(input: {

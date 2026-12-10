@@ -32,6 +32,8 @@ import { toast } from 'sonner';
 import type { ProfileUser, UserRole } from '@/types';
 import { Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
+import { PhoneField } from '@/components/shared/PhoneField';
+import { parsePkPhone } from '@/lib/phone';
 
 export default function AdminUsersPage() {
   const router = useRouter();
@@ -48,6 +50,7 @@ export default function AdminUsersPage() {
     firstName: '',
     lastName: '',
     role: 'waiter' as UserRole,
+    phone: '',
   });
 
   useEffect(() => {
@@ -87,10 +90,19 @@ export default function AdminUsersPage() {
   };
 
   const createUser = async () => {
+    let phone: string | undefined;
+    if (form.phone.trim() && form.phone.trim() !== '+92') {
+      const parsed = parsePkPhone(form.phone, true);
+      if (!parsed.ok || !parsed.value) {
+        toast.error(parsed.ok ? 'Enter a valid phone number' : parsed.message);
+        return;
+      }
+      phone = parsed.value;
+    }
     const res = await fetch('/api/v1/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, phone }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -161,6 +173,10 @@ export default function AdminUsersPage() {
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                 />
+              </div>
+              <div>
+                <Label>Phone (optional)</Label>
+                <PhoneField value={form.phone} onChange={(phone) => setForm({ ...form, phone })} />
               </div>
               <div>
                 <Label>Password</Label>

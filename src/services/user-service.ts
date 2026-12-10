@@ -6,6 +6,7 @@ import {
   canManageTarget,
   visibleRolesFor,
 } from '@/lib/rbac/permissions';
+import { formatPkPhone, normalizePkPhone, PK_PHONE_ERROR } from '@/lib/phone';
 
 export async function listUsers(actorRole: UserRole): Promise<ProfileUser[]> {
   const supabase = createAdminClient();
@@ -98,7 +99,11 @@ export async function updateProfile(
   const payload: Record<string, unknown> = {};
   if (patch.firstName !== undefined) payload.first_name = patch.firstName;
   if (patch.lastName !== undefined) payload.last_name = patch.lastName;
-  if (patch.phone !== undefined) payload.phone = patch.phone;
+  if (patch.phone !== undefined) {
+    const normalized = normalizePkPhone(patch.phone);
+    if (!normalized) throw new Error(PK_PHONE_ERROR);
+    payload.phone = formatPkPhone(normalized);
+  }
   const { data, error } = await supabase
     .from('profiles')
     .update(payload)
@@ -121,6 +126,12 @@ export async function createStaffUser(input: {
   if (!canAssignRole(input.actorRole, input.role)) {
     throw new Error('You cannot create a user with this role');
   }
+  let phone = input.phone?.trim() || undefined;
+  if (phone) {
+    const normalized = normalizePkPhone(phone);
+    if (!normalized) throw new Error(PK_PHONE_ERROR);
+    phone = formatPkPhone(normalized);
+  }
   const supabase = createAdminClient();
   const { data, error } = await supabase.auth.admin.createUser({
     email: input.email,
@@ -129,11 +140,14 @@ export async function createStaffUser(input: {
     user_metadata: {
       first_name: input.firstName,
       last_name: input.lastName,
-      phone: input.phone,
+      phone,
       role: input.role,
     },
   });
   if (error) throw new Error(error.message);
-  await supabase.from('profiles').update({ role: input.role }).eq('id', data.user.id);
+  await supabase
+    .from('profiles')
+    .update({ role: input.role, phone: phone ?? null })
+    .eq('id', data.user.id);
   return data.user;
 }

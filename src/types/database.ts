@@ -39,6 +39,8 @@ export interface Database {
           city: string;
           postcode: string;
           is_default: boolean;
+          latitude: number | null;
+          longitude: number | null;
           created_at: string;
         };
         Insert: Omit<Database['public']['Tables']['addresses']['Row'], 'id' | 'created_at'> & {
@@ -195,6 +197,9 @@ export interface Database {
           addons: Json;
           notes: string | null;
           subtotal: number;
+          adjustment: string;
+          adjustment_note: string | null;
+          original_subtotal: number | null;
         };
         Insert: Partial<Database['public']['Tables']['order_items']['Row']> & {
           order_id: string;

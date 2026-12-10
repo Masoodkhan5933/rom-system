@@ -11,16 +11,20 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { StockAlertsBanner } from '@/components/shared/StockAlertsBanner';
 import { StatCard } from '@/components/shared/StatCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { formatPrice } from '@/lib/config';
+import Link from 'next/link';
 import type { AnalyticsSummary } from '@/types';
 
 const COLORS = ['#7C3AED', '#4F46E5', '#06B6D4', '#10B981', '#F59E0B'];
 
 export default function AdminDashboard() {
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
+  const [staff, setStaff] = useState<{ id: string; name: string; role: string; ordersHandled: number; ordersCompleted: number; revenue: number }[]>([]);
 
   useEffect(() => {
     fetch('/api/analytics').then((r) => r.json()).then((d) => setAnalytics(d.analytics));
+    fetch('/api/staff').then((r) => r.json()).then((d) => setStaff(d.staff ?? []));
   }, []);
 
   if (!analytics) return <DashboardLayout role="admin"><div className="py-20 text-center">Loading...</div></DashboardLayout>;
@@ -37,6 +41,33 @@ export default function AdminDashboard() {
         <StatCard title="Inventory Alerts" value={String(analytics.inventoryAlerts)} changeType={analytics.inventoryAlerts > 0 ? 'negative' : 'neutral'} change={analytics.inventoryAlerts > 0 ? 'Needs attention' : 'All good'} icon={AlertTriangle} />
         <StatCard title="Avg Order Value" value={formatPrice(analytics.averageOrderValue)} icon={TrendingUp} />
       </div>
+
+      <Card className="mt-8 border-white/10 bg-card/60 backdrop-blur-sm">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Staff performance</CardTitle>
+          <Link href="/admin/staff">
+            <Button variant="ghost" size="sm">View all</Button>
+          </Link>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {staff.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No staff activity yet.</p>
+          ) : (
+            staff.slice(0, 5).map((row) => (
+              <div key={row.id} className="flex items-center justify-between rounded-xl border border-border/50 px-3 py-2 text-sm">
+                <div>
+                  <p className="font-medium">{row.name}</p>
+                  <p className="text-xs capitalize text-muted-foreground">{row.role}</p>
+                </div>
+                <div className="text-right">
+                  <p>{row.ordersCompleted} completed</p>
+                  <p className="text-xs text-muted-foreground">{row.ordersHandled} handled · {formatPrice(row.revenue)}</p>
+                </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <Card className="border-white/10 bg-card/60 backdrop-blur-sm">

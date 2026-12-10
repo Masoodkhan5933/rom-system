@@ -41,6 +41,8 @@ export interface Address {
   city: string;
   postcode: string;
   isDefault: boolean;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface MenuVariant {
@@ -105,6 +107,8 @@ export interface CartItemSelection {
   notes?: string;
 }
 
+export type OrderItemAdjustment = 'none' | 'returned' | 'comped';
+
 export interface OrderItem {
   id: string;
   menuItemId: string;
@@ -115,6 +119,10 @@ export interface OrderItem {
   addons: { name: string; price: number }[];
   notes?: string;
   subtotal: number;
+  /** Price before a return or complimentary adjustment */
+  originalSubtotal?: number;
+  adjustment?: OrderItemAdjustment;
+  adjustmentNote?: string;
 }
 
 export interface OrderTimelineEvent {

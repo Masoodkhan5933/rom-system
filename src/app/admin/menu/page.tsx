@@ -23,6 +23,8 @@ import { ImageUploadField } from '@/components/shared/ImageUploadField';
 import type { Ingredient, MenuCategory, MenuItem } from '@/types';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { useAuth } from '@/contexts/auth-context';
+import { can } from '@/lib/rbac/permissions';
 
 const DEFAULT_IMAGE =
   'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=400&h=300&fit=crop';
@@ -44,6 +46,8 @@ const emptyForm = {
 };
 
 export default function AdminMenuPage() {
+  const { user } = useAuth();
+  const manageMenu = can(user?.role, 'menu:manage');
   const [items, setItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -217,10 +221,14 @@ export default function AdminMenuPage() {
   return (
     <DashboardLayout role="admin">
       <PageHeader
-        title="Menu Management"
-        description="Link inventory recipes so stock deducts when orders are confirmed"
+        title="Menu"
+        description={
+          manageMenu
+            ? 'Link inventory recipes so stock deducts when orders are confirmed'
+            : 'View the menu. Only an administrator can add, edit, or delete dishes.'
+        }
       >
-        <Dialog open={open} onOpenChange={setOpen}>
+        {manageMenu && <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button onClick={openCreate} className="bg-gradient-to-r from-violet-600 to-indigo-600">
               <Plus className="mr-2 h-4 w-4" /> Add Item
@@ -402,7 +410,7 @@ export default function AdminMenuPage() {
               </Button>
             </div>
           </DialogContent>
-        </Dialog>
+        </Dialog>}
       </PageHeader>
 
       <StockAlertsBanner />
@@ -424,6 +432,7 @@ export default function AdminMenuPage() {
                     {formatPrice(item.basePrice)}
                   </p>
                 </div>
+                {manageMenu && (
                 <div className="flex gap-1">
                   <Button size="icon" variant="ghost" onClick={() => openEdit(item)}>
                     <Pencil className="h-4 w-4" />
@@ -432,6 +441,7 @@ export default function AdminMenuPage() {
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
+                )}
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {item.isPopular && <Badge variant="secondary">Popular</Badge>}
@@ -449,6 +459,7 @@ export default function AdminMenuPage() {
                     .join(', ')}
                 </p>
               )}
+              {manageMenu ? (
               <div className="mt-2 space-y-2">
                 <div className="flex items-center gap-2">
                   <Switch
@@ -467,6 +478,11 @@ export default function AdminMenuPage() {
                   <span className="text-xs text-muted-foreground">Landing featured</span>
                 </div>
               </div>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {item.isAvailable ? 'Available' : 'Unavailable'}
+                </p>
+              )}
             </div>
           </div>
         ))}

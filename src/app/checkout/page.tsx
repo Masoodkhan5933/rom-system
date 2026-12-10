@@ -17,7 +17,10 @@ import { Separator } from '@/components/ui/separator';
 import { formatPrice } from '@/lib/config';
 import type { Address, OrderType, PaymentMethod } from '@/types';
 import { cn } from '@/lib/utils';
-import { Utensils, ShoppingBag, Truck, CreditCard, Banknote } from 'lucide-react';
+import { Utensils, ShoppingBag, Truck, CreditCard, Banknote, Plus, Pencil, Trash2 } from 'lucide-react';
+import { PhoneField } from '@/components/shared/PhoneField';
+import { AddressFormModal } from '@/components/addresses/AddressFormModal';
+import { parsePkPhone } from '@/lib/phone';
 
 const orderTypes: { type: OrderType; label: string; icon: typeof Utensils }[] = [
   { type: 'dine-in', label: 'Dine In', icon: Utensils },
@@ -46,6 +49,8 @@ export default function CheckoutPage() {
   const [estimatedTotal, setEstimatedTotal] = useState(0);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressId, setAddressId] = useState('');
+  const [addressOpen, setAddressOpen] = useState(false);
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
 
   useEffect(() => {
     if (items.length === 0) router.push('/cart');
@@ -55,6 +60,7 @@ export default function CheckoutPage() {
     if (user) {
       setName(`${user.firstName} ${user.lastName}`);
       setEmail(user.email);
+      if (user.phone) setPhone(user.phone);
       fetch('/api/customer?action=addresses')
         .then((r) => r.json())
         .then((d) => {
@@ -82,7 +88,47 @@ export default function CheckoutPage() {
       .catch(() => setEstimatedTotal(0));
   }, [items, orderType, couponCode]);
 
+  useEffect(() => {
+    setPaymentMethod((current) => {
+      if (orderType === 'delivery') return 'cod';
+      return current === 'cod' ? 'cash' : current;
+    });
+  }, [orderType]);
+
+  const reloadAddresses = async (selectId?: string) => {
+    const res = await fetch('/api/customer?action=addresses');
+    const data = await res.json();
+    const list: Address[] = data.addresses ?? [];
+    setAddresses(list);
+    if (selectId && list.some((a) => a.id === selectId)) setAddressId(selectId);
+    else if (!list.some((a) => a.id === addressId)) {
+      const def = list.find((a) => a.isDefault) ?? list[0];
+      setAddressId(def?.id ?? '');
+    }
+  };
+
+  const removeAddress = async (id: string) => {
+    if (!confirm('Remove this address?')) return;
+    const res = await fetch(`/api/customer?addressId=${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      toast.error('Failed to remove address');
+      return;
+    }
+    toast.success('Address removed');
+    if (addressId === id) setAddressId('');
+    reloadAddresses();
+  };
+
+  const visiblePayments = paymentMethods.filter((entry) =>
+    orderType === 'delivery' ? entry.method === 'cod' : entry.method !== 'cod',
+  );
+
   const placeOrder = async (stripePaymentIntentId?: string) => {
+    const phoneCheck = parsePkPhone(phone, true);
+    if (!phoneCheck.ok || !phoneCheck.value) {
+      toast.error(phoneCheck.ok ? 'Phone number is required' : phoneCheck.message);
+      return;
+    }
     if (orderType === 'delivery' && !addressId) {
       toast.error('Select a delivery address');
       return;
@@ -96,7 +142,7 @@ export default function CheckoutPage() {
           type: orderType,
           customerName: name,
           customerEmail: email,
-          customerPhone: phone,
+          customerPhone: phoneCheck.value,
           items,
           tableNumber: orderType === 'dine-in' ? tableNumber : undefined,
           addressId: orderType === 'delivery' ? addressId : undefined,
@@ -152,23 +198,75 @@ export default function CheckoutPage() {
                 </div>
               )}
               {orderType === 'delivery' && (
-                <div className="mt-4">
-                  <Label>Delivery address</Label>
-                  {addresses.length ? (
-                    <select
-                      className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                      value={addressId}
-                      onChange={(e) => setAddressId(e.target.value)}
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label>Delivery address</Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingAddress(null);
+                        setAddressOpen(true);
+                      }}
                     >
-                      {addresses.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.label}: {a.line1}, {a.city}
-                        </option>
+                      <Plus className="mr-1 h-4 w-4" /> Add address
+                    </Button>
+                  </div>
+                  {addresses.length ? (
+                    <div className="space-y-2">
+                      {addresses.map((address) => (
+                        <label
+                          key={address.id}
+                          className={cn(
+                            'flex cursor-pointer items-start gap-3 rounded-xl border p-3',
+                            addressId === address.id ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/30' : 'border-border',
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="delivery-address"
+                            className="mt-1"
+                            checked={addressId === address.id}
+                            onChange={() => setAddressId(address.id)}
+                          />
+                          <span className="flex-1 text-sm">
+                            <span className="font-medium">{address.label}</span>
+                            {address.isDefault ? ' · Default' : ''}
+                            <span className="mt-0.5 block text-muted-foreground">
+                              {address.line1}
+                              {address.line2 ? `, ${address.line2}` : ''}, {address.city} {address.postcode}
+                            </span>
+                          </span>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              setEditingAddress(address);
+                              setAddressOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              removeAddress(address.id);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </label>
                       ))}
-                    </select>
+                    </div>
                   ) : (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      No saved addresses. Add one in your dashboard first.
+                    <p className="text-sm text-muted-foreground">
+                      No saved addresses yet. Add one to continue with delivery.
                     </p>
                   )}
                 </div>
@@ -184,9 +282,18 @@ export default function CheckoutPage() {
           <Card className="border-white/10 bg-card/60 backdrop-blur-sm">
             <CardHeader><CardTitle>Contact Details</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <div><Label>Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} className="mt-1" /></div>
-              <div><Label>Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1" /></div>
-              <div><Label>Phone</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1" /></div>
+              <div>
+                <Label>Name</Label>
+                <Input value={name} readOnly disabled className="mt-1" />
+              </div>
+              <div>
+                <Label>Email</Label>
+                <Input type="email" value={email} readOnly disabled className="mt-1" />
+              </div>
+              <div>
+                <Label>Phone</Label>
+                <PhoneField value={phone} onChange={setPhone} className="mt-1" />
+              </div>
               <div><Label>Notes</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1" /></div>
             </CardContent>
           </Card>
@@ -194,8 +301,8 @@ export default function CheckoutPage() {
           <Card className="border-white/10 bg-card/60 backdrop-blur-sm">
             <CardHeader><CardTitle>Payment Method</CardTitle></CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {paymentMethods.map(({ method, label, icon: Icon }) => (
+              <div className={cn('grid gap-3', visiblePayments.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+                {visiblePayments.map(({ method, label, icon: Icon }) => (
                   <button
                     key={method}
                     onClick={() => setPaymentMethod(method)}
@@ -232,6 +339,12 @@ export default function CheckoutPage() {
           </Card>
         </div>
       </main>
+      <AddressFormModal
+        open={addressOpen}
+        onOpenChange={setAddressOpen}
+        initial={editingAddress}
+        onSaved={(address) => reloadAddresses(address.id)}
+      />
       <MarketingFooter />
     </>
   );

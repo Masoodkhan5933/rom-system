@@ -30,8 +30,8 @@ function MenuContent() {
     fetch(`/api/menu?${params}`)
       .then((r) => r.json())
       .then((data) => {
-        setCategories(data.categories);
-        setItems(data.items);
+        setCategories(data.categories ?? []);
+        setItems(data.items ?? []);
       });
   }, [selectedCategory, search, showPopular]);
 
@@ -80,10 +80,38 @@ function MenuContent() {
       {items.length === 0 ? (
         <p className="py-20 text-center text-muted-foreground">No dishes found. Try adjusting your filters.</p>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((item, i) => (
-            <MenuItemCard key={item.id} item={item} index={i} />
-          ))}
+        <div className="space-y-12">
+          {(selectedCategory ? categories.filter((cat) => cat.id === selectedCategory) : categories).map((cat) => {
+            const sectionItems = items.filter((item) => item.categoryId === cat.id);
+            if (!sectionItems.length) return null;
+            return (
+              <section key={cat.id}>
+                <div className="mb-4">
+                  <h2 className="text-2xl font-bold">{cat.name}</h2>
+                  {cat.description && (
+                    <p className="text-sm text-muted-foreground">{cat.description}</p>
+                  )}
+                </div>
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {sectionItems.map((item, i) => (
+                    <MenuItemCard key={item.id} item={item} index={i} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          {items.some((item) => !categories.some((cat) => cat.id === item.categoryId)) && (
+            <section>
+              <h2 className="mb-4 text-2xl font-bold">Other</h2>
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {items
+                  .filter((item) => !categories.some((cat) => cat.id === item.categoryId))
+                  .map((item, i) => (
+                    <MenuItemCard key={item.id} item={item} index={i} />
+                  ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </>

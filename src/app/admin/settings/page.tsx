@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { can } from '@/lib/rbac/permissions';
 import type { RestaurantSettings } from '@/types';
 import { toast } from 'sonner';
+import { PhoneField } from '@/components/shared/PhoneField';
 
 export default function AdminSettingsPage() {
   const { user } = useAuth();
@@ -152,11 +153,19 @@ export default function AdminSettingsPage() {
             ).map(([key, label]) => (
               <div key={key}>
                 <Label>{label}</Label>
-                <Input
-                  className="mt-1"
-                  value={settings[key]}
-                  onChange={(e) => setSettings({ ...settings, [key]: e.target.value })}
-                />
+                {key === 'phone' ? (
+                  <PhoneField
+                    className="mt-1"
+                    value={settings.phone}
+                    onChange={(phone) => setSettings({ ...settings, phone })}
+                  />
+                ) : (
+                  <Input
+                    className="mt-1"
+                    value={settings[key]}
+                    onChange={(e) => setSettings({ ...settings, [key]: e.target.value })}
+                  />
+                )}
               </div>
             ))}
             {!canLanding && (

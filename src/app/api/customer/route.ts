@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   getUserAddresses,
   createAddress,
+  updateAddress,
   deleteAddress,
   getFavoriteIds,
   toggleFavorite,
@@ -70,6 +71,18 @@ export async function PATCH(request: Request) {
     const { user } = await getRequestAuth(request);
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const body = await request.json();
+    if (body.action === 'address') {
+      if (!body.id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+      const raw = { ...body };
+      delete raw.action;
+      delete raw.id;
+      const parsed = addressSchema.safeParse(raw);
+      if (!parsed.success) {
+        return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+      }
+      const address = await updateAddress(user.id, body.id, parsed.data);
+      return NextResponse.json({ address });
+    }
     await updateProfile(user.id, {
       firstName: body.firstName,
       lastName: body.lastName,

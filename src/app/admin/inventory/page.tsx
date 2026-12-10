@@ -21,6 +21,8 @@ import { INVENTORY_UNITS, unitKindFor } from '@/lib/inventory-units';
 import type { Ingredient } from '@/types';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { useAuth } from '@/contexts/auth-context';
+import { can } from '@/lib/rbac/permissions';
 
 const empty = {
   name: '',
@@ -32,6 +34,8 @@ const empty = {
 };
 
 export default function AdminInventoryPage() {
+  const { user } = useAuth();
+  const manageInventory = can(user?.role, 'inventory:manage');
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Ingredient | null>(null);
@@ -80,10 +84,14 @@ export default function AdminInventoryPage() {
   return (
     <DashboardLayout role="admin">
       <PageHeader
-        title="Inventory Management"
-        description="Track stock by weight, piece, or volume — linked dishes deduct on order confirm"
+        title="Inventory"
+        description={
+          manageInventory
+            ? 'Track stock by weight, piece, or volume — linked dishes deduct on order confirm'
+            : 'View stock levels. Only an administrator can change or delete inventory.'
+        }
       >
-        <Dialog open={open} onOpenChange={setOpen}>
+        {manageInventory && <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button
               className="bg-gradient-to-r from-violet-600 to-indigo-600"
@@ -164,7 +172,7 @@ export default function AdminInventoryPage() {
               </Button>
             </div>
           </DialogContent>
-        </Dialog>
+        </Dialog>}
       </PageHeader>
 
       <StockAlertsBanner />
@@ -191,6 +199,8 @@ export default function AdminInventoryPage() {
                 <div className="flex gap-1">
                   {isOut && <Badge variant="destructive">Out</Badge>}
                   {isLow && <Badge className="bg-amber-500 hover:bg-amber-500">Low</Badge>}
+                  {manageInventory && (
+                    <>
                   <Button
                     size="icon"
                     variant="ghost"
@@ -212,6 +222,8 @@ export default function AdminInventoryPage() {
                   <Button size="icon" variant="ghost" onClick={() => remove(ing.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
+                    </>
+                  )}
                 </div>
               </div>
               <p className="mt-1 text-2xl font-bold">

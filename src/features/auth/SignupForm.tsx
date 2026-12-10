@@ -7,6 +7,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { signupSchema, type SignupInput } from '@/schemas';
+import { formatPkPhone, normalizePkPhone } from '@/lib/phone';
+import { PhoneField } from '@/components/shared/PhoneField';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,16 +21,23 @@ export function SignupForm() {
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<SignupInput>({ resolver: zodResolver(signupSchema) });
 
   const onSubmit = async (data: SignupInput) => {
+    const normalized = data.phone ? normalizePkPhone(data.phone) : null;
+    const payload = {
+      ...data,
+      phone: normalized ? formatPkPhone(normalized) : undefined,
+    };
     setLoading(true);
     try {
       const res = await fetch('/api/v1/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error ?? 'Signup failed');
@@ -71,7 +80,12 @@ export function SignupForm() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="phone">Phone (optional)</Label>
-            <Input id="phone" type="tel" {...register('phone')} />
+            <PhoneField
+              id="phone"
+              value={watch('phone') ?? ''}
+              onChange={(value) => setValue('phone', value, { shouldValidate: true })}
+            />
+            {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>

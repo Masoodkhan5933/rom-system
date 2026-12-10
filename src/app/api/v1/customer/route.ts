@@ -1,6 +1,7 @@
 import {
   getUserAddresses,
   createAddress,
+  updateAddress,
   deleteAddress,
   getFavoriteIds,
   toggleFavorite,
@@ -63,6 +64,16 @@ export async function PATCH(request: Request) {
     const { user } = await getRequestAuth(request);
     if (!user) return apiError('Unauthorized', 401);
     const body = await request.json();
+    if (body.action === 'address') {
+      if (!body.id) return apiError('id required', 400);
+      const raw = { ...body };
+      delete raw.action;
+      delete raw.id;
+      const parsed = addressSchema.safeParse(raw);
+      if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? 'Invalid', 400);
+      const address = await updateAddress(user.id, body.id, parsed.data);
+      return apiOk({ address });
+    }
     await updateProfile(user.id, {
       firstName: body.firstName,
       lastName: body.lastName,

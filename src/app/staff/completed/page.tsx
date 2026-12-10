@@ -5,6 +5,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { formatPrice } from '@/lib/config';
+import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import type { Order } from '@/types';
 
 export default function StaffCompletedPage() {
@@ -26,9 +27,12 @@ export default function StaffCompletedPage() {
               <p className="font-medium">{order.orderNumber}</p>
               <p className="text-sm text-muted-foreground">{new Date(order.createdAt).toLocaleString()}</p>
             </div>
-            <div className="text-right">
-              <Badge>{order.status}</Badge>
-              <p className="mt-1 font-bold">{formatPrice(order.total)}</p>
+            <div className="flex items-center gap-3 text-right">
+              <PrintReceiptButton order={order} />
+              <div>
+                <Badge>{order.status}</Badge>
+                <p className="mt-1 font-bold">{formatPrice(order.total)}</p>
+              </div>
             </div>
           </div>
         ))}

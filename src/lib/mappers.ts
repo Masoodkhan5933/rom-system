@@ -1,4 +1,5 @@
 import type { Database } from '@/types/database';
+import { readAdjustmentMarker } from '@/lib/order-adjustment';
 import type {
   Address,
   Coupon,
@@ -163,6 +164,9 @@ export function mapSettings(row: SettingsRow): RestaurantSettings {
 }
 
 export function mapOrderItem(row: OrderItemRow): OrderItem {
+  const marked = readAdjustmentMarker(row.notes);
+  const columnAdjustment = (row.adjustment as OrderItem['adjustment']) || 'none';
+  const useMarker = columnAdjustment === 'none' && marked.adjustment && marked.adjustment !== 'none';
   return {
     id: row.id,
     menuItemId: row.menu_item_id ?? '',
@@ -171,8 +175,13 @@ export function mapOrderItem(row: OrderItemRow): OrderItem {
     unitPrice: row.unit_price,
     sizeName: row.size_name ?? undefined,
     addons: (row.addons as OrderItem['addons']) ?? [],
-    notes: row.notes ?? undefined,
+    notes: marked.notes,
     subtotal: row.subtotal,
+    originalSubtotal: useMarker
+      ? marked.originalSubtotal
+      : (row.original_subtotal ?? marked.originalSubtotal ?? row.subtotal),
+    adjustment: useMarker ? marked.adjustment : columnAdjustment,
+    adjustmentNote: useMarker ? marked.adjustmentNote : (row.adjustment_note ?? marked.adjustmentNote ?? undefined),
   };
 }
 

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getOrderById, updateOrderStatus } from '@/services/order-service';
+import { adjustOrderItem, getOrderById, updateOrderStatus } from '@/services/order-service';
 import { getRequestAuth } from '@/lib/api/auth';
-import { orderStatusSchema } from '@/schemas';
-import { STAFF_ROLES } from '@/lib/rbac/permissions';
+import { orderItemAdjustmentSchema, orderStatusSchema } from '@/schemas';
+import { MANAGER_PLUS, STAFF_ROLES } from '@/lib/rbac/permissions';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -30,6 +30,23 @@ export async function PATCH(request: Request, ctx: Ctx) {
     }
     const { id } = await ctx.params;
     const body = await request.json();
+    if (body?.action === 'adjust-item') {
+      if (!MANAGER_PLUS.includes(user.role)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      const parsed = orderItemAdjustmentSchema.safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+      }
+      const order = await adjustOrderItem(
+        id,
+        parsed.data.itemId,
+        parsed.data.adjustment,
+        parsed.data.note,
+        user.id,
+      );
+      return NextResponse.json({ order });
+    }
     const parsed = orderStatusSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });

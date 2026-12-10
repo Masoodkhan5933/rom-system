@@ -3,12 +3,16 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { apiOk, apiError } from '@/lib/api/response';
 import { signupSchema } from '@/schemas';
 import { mapProfile } from '@/lib/mappers';
+import { formatPkPhone, normalizePkPhone } from '@/lib/phone';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const parsed = signupSchema.safeParse(body);
     if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? 'Invalid input', 400);
+
+    const normalizedPhone = parsed.data.phone ? normalizePkPhone(parsed.data.phone) : null;
+    const phone = normalizedPhone ? formatPkPhone(normalizedPhone) : null;
 
     const supabase = await createClient();
     const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
@@ -21,7 +25,7 @@ export async function POST(request: Request) {
         data: {
           first_name: parsed.data.firstName,
           last_name: parsed.data.lastName,
-          phone: parsed.data.phone,
+          phone,
           role: 'customer',
         },
       },
@@ -37,7 +41,7 @@ export async function POST(request: Request) {
         .update({
           first_name: parsed.data.firstName,
           last_name: parsed.data.lastName,
-          phone: parsed.data.phone ?? null,
+          phone,
           role: 'customer',
         })
         .eq('id', data.user.id);

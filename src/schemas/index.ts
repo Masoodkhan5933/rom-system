@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formatPkPhone, normalizePkPhone, PK_PHONE_ERROR } from '@/lib/phone';
 
 export const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -10,7 +11,14 @@ export const signupSchema = z
     firstName: z.string().min(2, 'First name is required'),
     lastName: z.string().min(2, 'Last name is required'),
     email: z.string().email('Please enter a valid email address'),
-    phone: z.string().optional(),
+    phone: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (v) => !v || v === '+92' || normalizePkPhone(v) !== null,
+        PK_PHONE_ERROR,
+      ),
     password: z
       .string()
       .min(8, 'Password must be at least 8 characters')
@@ -45,6 +53,8 @@ export const addressSchema = z.object({
   city: z.string().min(2, 'City is required'),
   postcode: z.string().min(3, 'Postcode is required'),
   isDefault: z.boolean().default(false),
+  latitude: z.number().finite().nullish().transform((v) => v ?? undefined),
+  longitude: z.number().finite().nullish().transform((v) => v ?? undefined),
 });
 
 export const cartItemSchema = z.object({
@@ -59,7 +69,11 @@ export const checkoutSchema = z.object({
   type: z.enum(['dine-in', 'takeaway', 'delivery']),
   customerName: z.string().min(2),
   customerEmail: z.string().email(),
-  customerPhone: z.string().min(7),
+  customerPhone: z
+    .string()
+    .trim()
+    .refine((v) => normalizePkPhone(v) !== null, PK_PHONE_ERROR)
+    .transform((v) => formatPkPhone(normalizePkPhone(v)!)),
   items: z.array(cartItemSchema).min(1),
   tableNumber: z.string().nullish().transform((v) => v ?? undefined),
   addressId: z.string().nullish().transform((v) => v ?? undefined),
@@ -68,6 +82,28 @@ export const checkoutSchema = z.object({
   couponCode: z.string().nullish().transform((v) => v ?? undefined),
   paymentMethod: z.enum(['card', 'cash', 'cod']),
   stripePaymentIntentId: z.string().nullish().transform((v) => v ?? undefined),
+}).superRefine((data, ctx) => {
+  if (data.type === 'delivery' && data.paymentMethod !== 'cod') {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Delivery orders are paid cash on delivery only',
+      path: ['paymentMethod'],
+    });
+  }
+  if (data.type !== 'delivery' && data.paymentMethod === 'cod') {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Cash on delivery is only available for delivery',
+      path: ['paymentMethod'],
+    });
+  }
+});
+
+export const orderItemAdjustmentSchema = z.object({
+  action: z.literal('adjust-item'),
+  itemId: z.string().min(1),
+  adjustment: z.enum(['returned', 'comped', 'none']),
+  note: z.string().max(300).optional(),
 });
 
 export const orderStatusSchema = z.object({

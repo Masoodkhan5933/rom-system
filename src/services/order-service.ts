@@ -10,6 +10,7 @@ import type {
   OrderItemAdjustment,
   OrderStatus,
   RestaurantSettings,
+  UserRole,
   RestaurantTable,
 } from '@/types';
 import type { CheckoutInput } from '@/schemas';
@@ -44,6 +45,7 @@ export async function getSettings(): Promise<RestaurantSettings> {
       taxRate: 0.05,
       deliveryFee: 15000,
       freeDeliveryThreshold: 250000,
+      maxPreparingOrders: 5,
       openingHours: 'Mon–Sun: 11:00 AM – 11:00 PM',
       heroEyebrow: 'Premium Dining Experience',
       heroTitle: 'Taste the Extraordinary',
@@ -75,6 +77,9 @@ export async function updateSettings(
   if (patch.deliveryFee !== undefined) payload.delivery_fee = patch.deliveryFee;
   if (patch.freeDeliveryThreshold !== undefined)
     payload.free_delivery_threshold = patch.freeDeliveryThreshold;
+  if (patch.maxPreparingOrders !== undefined) {
+    payload.max_preparing_orders = Math.max(1, Math.round(Number(patch.maxPreparingOrders) || 5));
+  }
   if (patch.openingHours !== undefined) payload.opening_hours = patch.openingHours;
   if (patch.currencySymbol !== undefined) payload.currency_symbol = patch.currencySymbol;
   if (patch.heroEyebrow !== undefined) payload.hero_eyebrow = patch.heroEyebrow;
@@ -83,13 +88,33 @@ export async function updateSettings(
   if (patch.featuredTitle !== undefined) payload.featured_title = patch.featuredTitle;
   if (patch.featuredSubtitle !== undefined) payload.featured_subtitle = patch.featuredSubtitle;
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('restaurant_settings')
     .update(payload)
     .eq('id', 1)
     .select('*')
     .single();
-  if (error) throw new Error(error.message);
+  if (error && /max_preparing_orders/i.test(error.message)) {
+    delete payload.max_preparing_orders;
+    const retry = await supabase
+      .from('restaurant_settings')
+      .update(payload)
+      .eq('id', 1)
+      .select('*')
+      .single();
+    if (retry.error || !retry.data) throw new Error(retry.error?.message ?? 'Failed to save settings');
+    const saved = mapSettings(retry.data);
+    if (
+      patch.maxPreparingOrders !== undefined &&
+      Math.max(1, Math.round(Number(patch.maxPreparingOrders) || 5)) !== saved.maxPreparingOrders
+    ) {
+      throw new Error(
+        'Run supabase/migrations/0008_kitchen_capacity.sql in the Supabase SQL Editor before changing how many orders can be preparing.',
+      );
+    }
+    return saved;
+  }
+  if (error || !data) throw new Error(error?.message ?? 'Failed to save settings');
   return mapSettings(data);
 }
 
@@ -247,7 +272,7 @@ export async function createOrder(
       customer_email: customerEmail,
       customer_phone: customerPhone,
       type: input.type,
-      status: 'pending',
+      status: input.type === 'delivery' ? 'confirmed' : 'pending',
       subtotal,
       tax,
       delivery_fee: deliveryFee,
@@ -279,6 +304,15 @@ export async function createOrder(
     note: 'Order placed',
     created_by: userId ?? null,
   });
+  if (input.type === 'delivery') {
+    await supabase.from('order_status_events').insert({
+      order_id: orderRow.id,
+      status: 'confirmed',
+      note: 'Delivery sent straight to the kitchen',
+      created_by: userId ?? null,
+    });
+    await deductInventoryForOrder(orderRow.id);
+  }
 
   if (coupon) {
     await supabase
@@ -356,13 +390,56 @@ export async function getOrderById(id: string): Promise<Order | null> {
   return mapOrder(order, items ?? [], events ?? []);
 }
 
+const kitchenMoves: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  confirmed: ['preparing'],
+  preparing: ['ready'],
+};
+
+const waiterMoves: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  pending: ['confirmed', 'cancelled'],
+  ready: ['completed'],
+};
+
 export async function updateOrderStatus(
   id: string,
   status: OrderStatus,
   note?: string,
   actorId?: string,
+  actorRole?: UserRole,
 ): Promise<Order> {
   const supabase = createAdminClient();
+  const current = await getOrderById(id);
+  if (!current) throw new Error('Order not found');
+
+  if (actorRole === 'kitchen') {
+    const allowed = kitchenMoves[current.status] ?? [];
+    if (!allowed.includes(status)) {
+      throw new Error('Kitchen moves an order from New to Preparing, then to Ready');
+    }
+  } else if (actorRole === 'waiter') {
+    if (current.type === 'delivery' && current.status === 'pending') {
+      throw new Error('Delivery orders go straight to the kitchen');
+    }
+    const allowed = waiterMoves[current.status] ?? [];
+    if (!allowed.includes(status)) {
+      throw new Error('You can accept a new dine-in or takeaway order, or mark a ready order completed');
+    }
+  }
+
+  if (status === 'preparing' && current.status !== 'preparing') {
+    const settings = await getSettings();
+    const limit = settings.maxPreparingOrders || 5;
+    const { count, error: countError } = await supabase
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'preparing');
+    if (countError) throw new Error(countError.message);
+    if ((count ?? 0) >= limit) {
+      throw new Error(
+        `The kitchen already has ${limit} orders preparing. Finish one before starting another.`,
+      );
+    }
+  }
 
   // Deduct recipe inventory when kitchen starts / order is confirmed
   if (status === 'confirmed' || status === 'preparing') {

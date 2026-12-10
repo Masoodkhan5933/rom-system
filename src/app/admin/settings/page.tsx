@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/auth-context';
-import { can } from '@/lib/rbac/permissions';
+import { ADMIN_PLUS, can } from '@/lib/rbac/permissions';
 import type { RestaurantSettings } from '@/types';
 import { toast } from 'sonner';
 import { PhoneField } from '@/components/shared/PhoneField';
@@ -19,6 +19,7 @@ export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<RestaurantSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const canLanding = can(user?.role, 'landing:manage');
+  const canConfigureKitchen = ADMIN_PLUS.includes(user?.role ?? 'customer');
 
   useEffect(() => {
     fetch('/api/settings?resource=settings')
@@ -195,6 +196,23 @@ export default function AdminSettingsPage() {
                 value={settings.deliveryFee}
                 onChange={(e) => setSettings({ ...settings, deliveryFee: Number(e.target.value) })}
               />
+            </div>
+            <div>
+              <Label>Orders preparing at once</Label>
+              <Input
+                className="mt-1"
+                type="number"
+                min={1}
+                disabled={!canConfigureKitchen}
+                value={settings.maxPreparingOrders ?? 5}
+                onChange={(e) =>
+                  setSettings({ ...settings, maxPreparingOrders: Number(e.target.value) })
+                }
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Kitchen cannot start another order once this many are already preparing.
+                {canConfigureKitchen ? '' : ' Only an administrator can change this.'}
+              </p>
             </div>
             <div>
               <Label>Free Delivery Threshold (paisa)</Label>

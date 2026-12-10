@@ -152,6 +152,7 @@ export function mapSettings(row: SettingsRow): RestaurantSettings {
     taxRate: Number(row.tax_rate),
     deliveryFee: row.delivery_fee,
     freeDeliveryThreshold: row.free_delivery_threshold,
+    maxPreparingOrders: Math.max(1, Number(row.max_preparing_orders ?? 5) || 5),
     openingHours: row.opening_hours,
     heroEyebrow: row.hero_eyebrow ?? 'Premium Dining Experience',
     heroTitle: row.hero_title ?? 'Taste the Extraordinary',

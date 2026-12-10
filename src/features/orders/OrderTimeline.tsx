@@ -23,13 +23,14 @@ interface OrderTimelineProps {
 }
 
 export function OrderTimeline({ timeline, currentStatus, type }: OrderTimelineProps) {
-  const steps = type === 'delivery'
-    ? [
-        ...statusSteps.slice(0, 4),
-        { status: 'out-for-delivery' as OrderStatus, label: 'Out for Delivery' },
-        { status: 'delivered' as OrderStatus, label: 'Delivered' },
-      ]
-    : statusSteps;
+  const steps =
+    type === 'delivery' && (currentStatus === 'out-for-delivery' || currentStatus === 'delivered')
+      ? [
+          ...statusSteps.slice(0, 4),
+          { status: 'out-for-delivery' as OrderStatus, label: 'Out for Delivery' },
+          { status: 'delivered' as OrderStatus, label: 'Delivered' },
+        ]
+      : statusSteps;
 
   const currentIdx = steps.findIndex((s) => s.status === currentStatus);
 

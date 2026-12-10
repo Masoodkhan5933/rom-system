@@ -13,12 +13,11 @@ import type { Order, OrderStatus } from '@/types';
 import { Clock, ChefHat } from 'lucide-react';
 import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 
-const statusActions: Record<string, OrderStatus[]> = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['preparing', 'cancelled'],
-  preparing: ['ready'],
-  ready: ['completed'],
-};
+function waiterActions(order: Order): OrderStatus[] {
+  if (order.status === 'pending' && order.type !== 'delivery') return ['confirmed', 'cancelled'];
+  if (order.status === 'ready') return ['completed'];
+  return [];
+}
 
 export default function StaffDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -26,7 +25,14 @@ export default function StaffDashboard() {
   const load = useCallback(() => {
     fetch('/api/orders?status=pending,confirmed,preparing,ready')
       .then((r) => r.json())
-      .then((data) => setOrders(data.orders ?? []));
+      .then((data) =>
+        setOrders(
+          (data.orders ?? []).filter(
+            (order: Order) =>
+              (order.status === 'pending' && order.type !== 'delivery') || order.status === 'ready',
+          ),
+        ),
+      );
   }, []);
 
   useEffect(() => {
@@ -41,15 +47,21 @@ export default function StaffDashboard() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       toast.success(`Order updated to ${status}`);
       load();
+    } else {
+      toast.error(data.error ?? 'Could not update the order');
     }
   };
 
   return (
     <DashboardLayout role="waiter">
-      <PageHeader title="Active Orders" description="Manage and update order statuses in real-time" />
+      <PageHeader
+        title="Active Orders"
+        description="Accept dine-in and takeaway orders, then mark ready meals as completed. The kitchen handles preparing and ready."
+      />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {orders.map((order) => (
@@ -78,7 +90,7 @@ export default function StaffDashboard() {
               </div>
               <PrintReceiptButton order={order} />
               <div className="flex flex-wrap gap-2 pt-2">
-                {(statusActions[order.status] ?? []).map((status) => (
+                {waiterActions(order).map((status) => (
                   <Button key={status} size="sm" variant={status === 'cancelled' ? 'destructive' : 'default'} onClick={() => updateStatus(order.id, status)} className={status !== 'cancelled' ? 'bg-gradient-to-r from-violet-600 to-indigo-600' : ''}>
                     {status}
                   </Button>

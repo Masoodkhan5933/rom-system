@@ -7,7 +7,7 @@ import {
   createContactMessage,
 } from '@/services/order-service';
 import { getRequestAuth } from '@/lib/api/auth';
-import { can } from '@/lib/rbac/permissions';
+import { ADMIN_PLUS, can } from '@/lib/rbac/permissions';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -65,6 +65,9 @@ export async function PATCH(request: Request) {
         'featuredSubtitle',
       ] as const;
       const wantsLanding = landingKeys.some((k) => body[k] !== undefined);
+      if (body.maxPreparingOrders !== undefined && !ADMIN_PLUS.includes(user!.role)) {
+        delete body.maxPreparingOrders;
+      }
       if (wantsLanding && !can(user?.role, 'landing:manage')) {
         // Strip branding/landing fields — managers/admins may still update ops fields
         for (const k of landingKeys) delete body[k];

@@ -207,6 +207,8 @@ export interface RestaurantSettings {
   taxRate: number;
   deliveryFee: number;
   freeDeliveryThreshold: number;
+  /** How many orders the kitchen may have in Preparing at once */
+  maxPreparingOrders: number;
   openingHours: string;
   heroEyebrow: string;
   heroTitle: string;

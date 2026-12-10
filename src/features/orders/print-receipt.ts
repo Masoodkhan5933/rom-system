@@ -10,6 +10,13 @@ function esc(value: string) {
 }
 
 export async function printOrderReceipt(order: Order) {
+  // Must open in the click turn. Waiting on fetch first makes the browser block it.
+  // noopener makes window.open return null, so the receipt can never be written.
+  const popup = window.open('', '_blank', 'width=480,height=800');
+  if (!popup) {
+    throw new Error('Allow pop-ups to print the receipt');
+  }
+
   let name = siteConfig.name;
   let address = siteConfig.address;
   let phone = siteConfig.phone;
@@ -93,10 +100,6 @@ export async function printOrderReceipt(order: Order) {
 </body>
 </html>`;
 
-  const popup = window.open('', '_blank', 'noopener,noreferrer,width=480,height=800');
-  if (!popup) {
-    throw new Error('Allow pop-ups to print the receipt');
-  }
   popup.document.open();
   popup.document.write(html);
   popup.document.close();

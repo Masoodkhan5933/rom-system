@@ -43,7 +43,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     }
     const parsed = orderStatusSchema.safeParse(body);
     if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? 'Invalid', 400);
-    const order = await updateOrderStatus(id, parsed.data.status, parsed.data.note, user.id);
+    const order = await updateOrderStatus(id, parsed.data.status, parsed.data.note, user.id, user.role);
     return apiOk({ order });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Failed', 500);

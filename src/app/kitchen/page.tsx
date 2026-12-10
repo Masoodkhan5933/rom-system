@@ -25,6 +25,7 @@ const columns: { status: OrderStatus; label: string; color: string }[] = [
 
 export default function KitchenDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [preparingLimit, setPreparingLimit] = useState(5);
   const { soundEnabled, setSoundEnabled } = useUIStore();
   const prevCountRef = useRef(0);
 
@@ -48,6 +49,13 @@ export default function KitchenDashboard() {
         prevCountRef.current = active.length;
         setOrders(newOrders);
       });
+    fetch('/api/settings?resource=settings')
+      .then((r) => r.json())
+      .then((d) => {
+        const limit = Number(d.settings?.maxPreparingOrders);
+        if (limit > 0) setPreparingLimit(limit);
+      })
+      .catch(() => setPreparingLimit(5));
   }, [soundEnabled]);
 
   useEffect(() => {
@@ -78,11 +86,21 @@ export default function KitchenDashboard() {
   }, [load]);
 
   const updateStatus = async (orderId: string, status: OrderStatus) => {
-    await fetch(`/api/orders/${orderId}`, {
+    const preparingNow = orders.filter((order) => order.status === 'preparing').length;
+    if (status === 'preparing' && preparingNow >= preparingLimit) {
+      toast.error(`Only ${preparingLimit} orders can be preparing at once`);
+      return;
+    }
+    const res = await fetch(`/api/orders/${orderId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(data.error ?? 'Could not update the order');
+      return;
+    }
     load();
   };
 
@@ -103,15 +121,26 @@ export default function KitchenDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-4">
         {columns.map((col) => {
-          const colOrders = orders.filter((o) => o.status === col.status).slice(0, col.status === 'completed' ? 8 : 50);
+          const matches = orders.filter((o) => o.status === col.status);
+          const colOrders =
+            col.status === 'completed'
+              ? [...matches].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5)
+              : matches;
+          const preparingFull =
+            col.status === 'confirmed' &&
+            orders.filter((o) => o.status === 'preparing').length >= preparingLimit;
           return (
-            <div key={col.status}>
+            <div key={col.status} className="flex min-h-0 flex-col">
               <div className={cn('mb-3 flex items-center gap-2 border-b-2 pb-2', col.color)}>
                 <Flame className="h-4 w-4" />
                 <h3 className="font-semibold">{col.label}</h3>
-                <Badge variant="secondary">{colOrders.length}</Badge>
+                <Badge variant="secondary">
+                  {col.status === 'preparing'
+                    ? `${matches.length}/${preparingLimit}`
+                    : colOrders.length}
+                </Badge>
               </div>
-              <div className="space-y-3">
+              <div className="max-h-[calc(100vh-240px)] space-y-3 overflow-y-auto pr-1">
                 {colOrders.map((order) => (
                   <Card
                     key={order.id}
@@ -145,9 +174,10 @@ export default function KitchenDashboard() {
                           <Button
                             size="sm"
                             className="flex-1"
+                            disabled={preparingFull}
                             onClick={() => updateStatus(order.id, 'preparing')}
                           >
-                            Start
+                            {preparingFull ? 'Kitchen full' : 'Start'}
                           </Button>
                         )}
                         {col.status === 'preparing' && (
@@ -160,14 +190,9 @@ export default function KitchenDashboard() {
                           </Button>
                         )}
                         {col.status === 'ready' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex-1"
-                            onClick={() => updateStatus(order.id, 'completed')}
-                          >
-                            Done
-                          </Button>
+                          <p className="w-full text-xs text-muted-foreground">
+                            Waiting for the waiter to complete this order
+                          </p>
                         )}
                       </div>
                     </CardContent>

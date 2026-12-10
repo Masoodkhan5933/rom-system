@@ -287,6 +287,7 @@ export interface Database {
           tax_rate: number;
           delivery_fee: number;
           free_delivery_threshold: number;
+          max_preparing_orders: number | null;
           opening_hours: string;
           hero_eyebrow: string;
           hero_title: string;

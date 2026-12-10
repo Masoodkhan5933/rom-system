@@ -51,7 +51,13 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
     }
-    const order = await updateOrderStatus(id, parsed.data.status, parsed.data.note, user.id);
+    const order = await updateOrderStatus(
+      id,
+      parsed.data.status,
+      parsed.data.note,
+      user.id,
+      user.role,
+    );
     return NextResponse.json({ order });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });

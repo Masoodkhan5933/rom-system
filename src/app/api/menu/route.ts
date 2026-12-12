@@ -5,15 +5,22 @@ import { can } from '@/lib/rbac/permissions';
 
 export async function GET(request: Request) {
   try {
+    const { user } = await getRequestAuth(request);
     const { searchParams } = new URL(request.url);
+    const requested = searchParams.get('restaurantId') ?? undefined;
+    const restaurantId =
+      user && user.role !== 'customer' && user.role !== 'superadmin'
+        ? user.restaurantId
+        : requested;
     const items = await getMenuItems({
       categoryId: searchParams.get('categoryId') ?? undefined,
       search: searchParams.get('search') ?? undefined,
       popular: searchParams.get('popular') === 'true',
       featured: searchParams.get('featured') === 'true',
       availableOnly: searchParams.get('all') !== 'true',
+      restaurantId,
     });
-    const categories = await getCategories();
+    const categories = await getCategories(restaurantId);
     return NextResponse.json({ items, categories });
   } catch (e) {
     return NextResponse.json(
@@ -31,6 +38,7 @@ export async function POST(request: Request) {
     }
     const body = await request.json();
     const item = await createMenuItem({
+      restaurantId: user?.restaurantId,
       categoryId: body.categoryId,
       subcategoryId: body.subcategoryId,
       name: body.name,

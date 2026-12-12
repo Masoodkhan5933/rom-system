@@ -1,6 +1,6 @@
 import { createClient as createServerSupabase } from '@/lib/supabase/server';
 import { createClient as createSupabaseJs } from '@supabase/supabase-js';
-import type { SessionUser, UserRole } from '@/types';
+import type { SessionUser } from '@/types';
 import { mapProfile } from '@/lib/mappers';
 
 /**
@@ -38,15 +38,7 @@ export async function getRequestAuth(request: Request): Promise<{
 
     return {
       supabase,
-      user: {
-        id: profile.id,
-        email: profile.email,
-        firstName: profile.first_name,
-        lastName: profile.last_name,
-        role: profile.role as UserRole,
-        emailVerified: Boolean(authUser.email_confirmed_at),
-        phone: profile.phone ?? undefined,
-      },
+      user: await withRestaurantName(supabase, mapProfile(profile, Boolean(authUser.email_confirmed_at))),
     };
   }
 
@@ -71,6 +63,21 @@ export async function getRequestAuth(request: Request): Promise<{
 
   return {
     supabase,
-    user: mapProfile(profile, Boolean(authUser.email_confirmed_at)),
+    user: await withRestaurantName(supabase, mapProfile(profile, Boolean(authUser.email_confirmed_at))),
   };
+}
+
+async function withRestaurantName(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  user: SessionUser,
+): Promise<SessionUser> {
+  if (!user.restaurantId) return user;
+  try {
+    const { data } = await supabase.from('restaurants').select('name').eq('id', user.restaurantId).maybeSingle();
+    if (!data?.name) return user;
+    return { ...user, restaurantName: data.name };
+  } catch {
+    return user;
+  }
 }

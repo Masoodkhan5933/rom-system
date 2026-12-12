@@ -261,34 +261,45 @@ export async function createOrder(
     throw new Error('Delivery address is required');
   }
 
-  const paymentStatus = input.paymentMethod === 'card' ? 'paid' : 'pending';
+  const paymentStatus =
+    input.paymentMethod === 'card' && input.stripePaymentIntentId ? 'paid' : 'pending';
 
-  const { data: orderRow, error: orderError } = await supabase
+  const orderInsert = {
+    order_number: orderNumber,
+    user_id: userId ?? null,
+    customer_name: customerName,
+    customer_email: customerEmail,
+    customer_phone: customerPhone,
+    type: input.type,
+    status: input.type === 'delivery' ? 'confirmed' : 'pending',
+    subtotal,
+    tax,
+    delivery_fee: deliveryFee,
+    discount,
+    total,
+    coupon_code: coupon?.code ?? null,
+    table_number: input.tableNumber ?? null,
+    delivery_address: deliveryAddress,
+    notes: input.notes ?? null,
+    payment_method: input.paymentMethod,
+    payment_status: paymentStatus,
+    stripe_payment_intent_id: input.stripePaymentIntentId ?? null,
+    priority: 'normal' as const,
+    ...(input.restaurantId ? { restaurant_id: input.restaurantId } : {}),
+  };
+  let { data: orderRow, error: orderError } = await supabase
     .from('orders')
-    .insert({
-      order_number: orderNumber,
-      user_id: userId ?? null,
-      customer_name: customerName,
-      customer_email: customerEmail,
-      customer_phone: customerPhone,
-      type: input.type,
-      status: input.type === 'delivery' ? 'confirmed' : 'pending',
-      subtotal,
-      tax,
-      delivery_fee: deliveryFee,
-      discount,
-      total,
-      coupon_code: coupon?.code ?? null,
-      table_number: input.tableNumber ?? null,
-      delivery_address: deliveryAddress,
-      notes: input.notes ?? null,
-      payment_method: input.paymentMethod,
-      payment_status: paymentStatus,
-      stripe_payment_intent_id: input.stripePaymentIntentId ?? null,
-      priority: 'normal',
-    })
+    .insert(orderInsert)
     .select('*')
     .single();
+  if (orderError?.message?.includes('restaurant_id')) {
+    const { restaurant_id: _restaurant, ...withoutRestaurant } = orderInsert;
+    ({ data: orderRow, error: orderError } = await supabase
+      .from('orders')
+      .insert(withoutRestaurant)
+      .select('*')
+      .single());
+  }
 
   if (orderError || !orderRow) throw new Error(orderError?.message ?? 'Failed to create order');
 
@@ -349,10 +360,12 @@ export async function getOrders(filters?: {
   userId?: string;
   status?: OrderStatus | OrderStatus[];
   limit?: number;
+  restaurantId?: string;
 }): Promise<Order[]> {
   const supabase = createAdminClient();
   let query = supabase.from('orders').select('*').order('created_at', { ascending: false });
   if (filters?.userId) query = query.eq('user_id', filters.userId);
+  if (filters?.restaurantId) query = query.eq('restaurant_id', filters.restaurantId);
   if (filters?.status) {
     if (Array.isArray(filters.status)) query = query.in('status', filters.status);
     else query = query.eq('status', filters.status);
@@ -429,10 +442,12 @@ export async function updateOrderStatus(
   if (status === 'preparing' && current.status !== 'preparing') {
     const settings = await getSettings();
     const limit = settings.maxPreparingOrders || 5;
-    const { count, error: countError } = await supabase
+    let preparingQuery = supabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'preparing');
+    if (current.restaurantId) preparingQuery = preparingQuery.eq('restaurant_id', current.restaurantId);
+    const { count, error: countError } = await preparingQuery;
     if (countError) throw new Error(countError.message);
     if ((count ?? 0) >= limit) {
       throw new Error(
@@ -475,15 +490,21 @@ export async function updateOrderStatus(
   return (await getOrderById(id))!;
 }
 
-export async function getIngredients(): Promise<Ingredient[]> {
+export async function getIngredients(restaurantId?: string): Promise<Ingredient[]> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase.from('ingredients').select('*').order('name');
-  if (error) throw new Error(error.message);
+  let query = supabase.from('ingredients').select('*').order('name');
+  if (restaurantId) query = query.eq('restaurant_id', restaurantId);
+  const { data, error } = await query;
+  if (error) {
+    if (restaurantId && error.message.includes('restaurant_id')) return getIngredients();
+    throw new Error(error.message);
+  }
   return (data ?? []).map(mapIngredient);
 }
 
 export async function createIngredient(
   input: Omit<Ingredient, 'id'>,
+  restaurantId?: string,
 ): Promise<Ingredient> {
   const supabase = createAdminClient();
   const base = {
@@ -493,6 +514,7 @@ export async function createIngredient(
     min_stock: input.minStock,
     expiry_date: input.expiryDate ?? null,
     supplier: input.supplier ?? null,
+    ...(restaurantId ? { restaurant_id: restaurantId } : {}),
   };
   let { data, error } = await supabase
     .from('ingredients')
@@ -505,6 +527,10 @@ export async function createIngredient(
   // Pre-migration DBs may lack unit_kind — still allow create
   if (error?.message?.includes('unit_kind')) {
     ({ data, error } = await supabase.from('ingredients').insert(base).select('*').single());
+  }
+  if (error?.message?.includes('restaurant_id')) {
+    const { restaurant_id: _restaurant, ...plain } = base;
+    ({ data, error } = await supabase.from('ingredients').insert(plain).select('*').single());
   }
   if (error) throw new Error(error.message);
   return mapIngredient(data!);

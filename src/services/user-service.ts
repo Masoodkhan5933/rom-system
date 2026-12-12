@@ -8,7 +8,7 @@ import {
 } from '@/lib/rbac/permissions';
 import { formatPkPhone, normalizePkPhone, PK_PHONE_ERROR } from '@/lib/phone';
 
-export async function listUsers(actorRole: UserRole): Promise<ProfileUser[]> {
+export async function listUsers(actorRole: UserRole, actorRestaurantId?: string): Promise<ProfileUser[]> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('profiles')
@@ -16,19 +16,32 @@ export async function listUsers(actorRole: UserRole): Promise<ProfileUser[]> {
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
 
+  const names = new Map<string, string>();
+  const { data: restaurants } = await supabase.from('restaurants').select('id, name');
+  for (const restaurant of restaurants ?? []) names.set(restaurant.id, restaurant.name);
+
   const allowed = new Set(visibleRolesFor(actorRole));
   return (data ?? [])
     .filter((p) => allowed.has(p.role as UserRole))
-    .map((p) => ({
-      id: p.id,
-      email: p.email,
-      firstName: p.first_name,
-      lastName: p.last_name,
-      phone: p.phone ?? undefined,
-      role: p.role as UserRole,
-      createdAt: p.created_at,
-      updatedAt: p.updated_at,
-    }));
+    .filter((p) => {
+      if (actorRole !== 'admin' || !actorRestaurantId) return true;
+      return (p as { restaurant_id?: string | null }).restaurant_id === actorRestaurantId;
+    })
+    .map((p) => {
+      const restaurantId = (p as { restaurant_id?: string | null }).restaurant_id ?? undefined;
+      return {
+        id: p.id,
+        email: p.email,
+        firstName: p.first_name,
+        lastName: p.last_name,
+        phone: p.phone ?? undefined,
+        role: p.role as UserRole,
+        restaurantId,
+        restaurantName: restaurantId ? names.get(restaurantId) : undefined,
+        createdAt: p.created_at,
+        updatedAt: p.updated_at,
+      };
+    });
 }
 
 export async function updateUserRole(
@@ -122,9 +135,19 @@ export async function createStaffUser(input: {
   role: UserRole;
   phone?: string;
   actorRole: UserRole;
+  restaurantId?: string;
+  actorRestaurantId?: string;
 }) {
   if (!canAssignRole(input.actorRole, input.role)) {
     throw new Error('You cannot create a user with this role');
+  }
+  const restaurantId =
+    input.actorRole === 'admin' ? input.actorRestaurantId : input.restaurantId;
+  if (input.actorRole === 'admin' && input.role !== 'customer' && !restaurantId) {
+    throw new Error('Your account is not linked to a restaurant yet. Ask the superadmin to assign one.');
+  }
+  if (input.role !== 'customer' && !restaurantId) {
+    throw new Error('Choose the restaurant this person works for');
   }
   let phone = input.phone?.trim() || undefined;
   if (phone) {
@@ -145,9 +168,14 @@ export async function createStaffUser(input: {
     },
   });
   if (error) throw new Error(error.message);
-  await supabase
-    .from('profiles')
-    .update({ role: input.role, phone: phone ?? null })
-    .eq('id', data.user.id);
+  const profileUpdate: Record<string, unknown> = { role: input.role, phone: phone ?? null };
+  if (restaurantId) profileUpdate.restaurant_id = restaurantId;
+  const { error: profileError } = await supabase.from('profiles').update(profileUpdate).eq('id', data.user.id);
+  if (profileError?.message?.includes('restaurant_id')) {
+    throw new Error(
+      'The account was created, but it could not be linked to a restaurant. Run supabase/migrations/0009_restaurants.sql in the Supabase SQL editor.',
+    );
+  }
+  if (profileError) throw new Error(profileError.message);
   return data.user;
 }

@@ -29,7 +29,7 @@ import {
   roleLabels,
 } from '@/lib/rbac/permissions';
 import { toast } from 'sonner';
-import type { ProfileUser, UserRole } from '@/types';
+import type { ProfileUser, Restaurant, UserRole } from '@/types';
 import { Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import { PhoneField } from '@/components/shared/PhoneField';
@@ -44,6 +44,7 @@ export default function AdminUsersPage() {
     () => (actor?.role ? assignableRolesFor(actor.role) : []),
     [actor?.role],
   );
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [form, setForm] = useState({
     email: '',
     password: 'Demo1234!',
@@ -51,6 +52,7 @@ export default function AdminUsersPage() {
     lastName: '',
     role: 'waiter' as UserRole,
     phone: '',
+    restaurantId: '',
   });
 
   useEffect(() => {
@@ -71,7 +73,14 @@ export default function AdminUsersPage() {
       .then((d) => setUsers(d.users ?? []));
 
   useEffect(() => {
-    if (actor && canManageUsers(actor.role)) load();
+    if (actor && canManageUsers(actor.role)) {
+      load();
+      if (actor.role === 'superadmin') {
+        fetch('/api/restaurants')
+          .then((r) => r.json())
+          .then((d) => setRestaurants(d.restaurants ?? []));
+      }
+    }
   }, [actor]);
 
   const updateRole = async (userId: string, role: UserRole) => {
@@ -185,6 +194,26 @@ export default function AdminUsersPage() {
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
               </div>
+              {actor.role === 'superadmin' && form.role !== 'customer' && (
+                <div>
+                  <Label>Restaurant</Label>
+                  <Select
+                    value={form.restaurantId}
+                    onValueChange={(restaurantId) => setForm({ ...form, restaurantId })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose a restaurant" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {restaurants.map((restaurant) => (
+                        <SelectItem key={restaurant.id} value={restaurant.id}>
+                          {restaurant.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div>
                 <Label>Role</Label>
                 <Select
@@ -220,6 +249,7 @@ export default function AdminUsersPage() {
               <th className="p-4">Name</th>
               <th className="p-4">Email</th>
               <th className="p-4">Role</th>
+              {actor.role === 'superadmin' && <th className="p-4">Restaurant</th>}
               <th className="p-4" />
             </tr>
           </thead>
@@ -257,6 +287,9 @@ export default function AdminUsersPage() {
                       <Badge variant="secondary">{roleLabels[user.role]}</Badge>
                     )}
                   </td>
+                  {actor.role === 'superadmin' && (
+                    <td className="p-4">{user.restaurantName ?? '—'}</td>
+                  )}
                   <td className="p-4">
                     {manageable && !isSelf ? (
                       <Button size="icon" variant="ghost" onClick={() => remove(user.id)}>

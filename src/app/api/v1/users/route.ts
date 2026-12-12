@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const denied = requirePermission(user?.role, 'users:manage');
     if (denied) return denied;
     if (!canManageUsers(user!.role)) return apiError('Forbidden', 403);
-    const users = await listUsers(user!.role);
+    const users = await listUsers(user!.role, user!.restaurantId);
     return apiOk({ users });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Failed', 500);
@@ -33,6 +33,8 @@ export async function POST(request: Request) {
       role: body.role as UserRole,
       phone: body.phone,
       actorRole: user!.role,
+      restaurantId: body.restaurantId,
+      actorRestaurantId: user!.restaurantId,
     });
     return apiOk({ userId: created.id }, { status: 201 });
   } catch (e) {

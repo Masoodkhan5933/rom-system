@@ -18,6 +18,7 @@ import {
   X,
   Flame,
   ConciergeBell,
+  Store,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/auth-context';
@@ -67,6 +68,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/admin/settings', label: 'Settings', icon: Settings },
   ],
   superadmin: [
+    { href: '/admin/restaurants', label: 'Restaurants', icon: Store },
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
     { href: '/admin/staff', label: 'Staff', icon: ConciergeBell },
@@ -107,7 +109,12 @@ export function DashboardSidebar({ role }: { role: UserRole }) {
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600">
             <ChefHat className="h-4 w-4 text-white" />
           </div>
-          <span className="font-bold">{siteConfig.name}</span>
+          <div className="min-w-0">
+            <span className="block font-bold">{siteConfig.name}</span>
+            {user?.restaurantName && role !== 'superadmin' && role !== 'customer' && (
+              <span className="block truncate text-xs text-muted-foreground">{user.restaurantName}</span>
+            )}
+          </div>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-4">

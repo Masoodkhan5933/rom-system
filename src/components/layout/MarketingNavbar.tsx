@@ -11,7 +11,7 @@ import {
   User,
   LogOut,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/auth-context';
 import { useCartStore } from '@/stores/cart-store';
@@ -19,6 +19,7 @@ import { siteConfig } from '@/lib/config';
 import { cn } from '@/lib/utils';
 const navLinks = [
   { href: '/', label: 'Home' },
+  { href: '/restaurants', label: 'Restaurants' },
   { href: '/menu', label: 'Menu' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
@@ -26,8 +27,15 @@ const navLinks = [
 export default function MarketingNavbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [ready, setReady] = useState(false);
   const { user, logout } = useAuth();
   const itemCount = useCartStore((s) => s.itemCount());
+
+  useEffect(() => {
+    setReady(true);
+  }, []);
+
+  const count = ready ? itemCount : 0;
 
   return (
     <nav className="sticky top-0 z-50 border-b border-white/10 bg-background/80 backdrop-blur-xl">
@@ -57,17 +65,20 @@ export default function MarketingNavbar() {
         </div>
 
         <div className="flex items-center gap-2">
+          {count > 0 && pathname !== '/checkout' && (
+            <Link href="/checkout" className="hidden sm:block">
+              <Button size="sm" className="bg-gradient-to-r from-violet-600 to-indigo-600">
+                Checkout
+              </Button>
+            </Link>
+          )}
           <Link href="/cart">
             <Button variant="ghost" size="icon" className="relative">
               <ShoppingBag className="h-5 w-5" />
-              {itemCount > 0 && (
-                <motion.span
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-[10px] font-bold text-white"
-                >
-                  {itemCount}
-                </motion.span>
+              {count > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-[10px] font-bold text-white">
+                  {count}
+                </span>
               )}
             </Button>
           </Link>
@@ -114,6 +125,11 @@ export default function MarketingNavbar() {
           animate={{ opacity: 1, y: 0 }}
           className="border-t border-border/50 bg-background/95 px-4 py-4 backdrop-blur-xl md:hidden"
         >
+          {count > 0 && pathname !== '/checkout' && (
+            <Link href="/checkout" onClick={() => setMobileOpen(false)} className="mb-2 block">
+              <Button className="w-full bg-gradient-to-r from-violet-600 to-indigo-600">Checkout</Button>
+            </Link>
+          )}
           {navLinks.map((link) => (
             <Link
               key={link.href}

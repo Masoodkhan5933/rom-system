@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     if (!user || !canManageUsers(user.role) || !can(user.role, 'users:manage')) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-    const users = await listUsers(user.role);
+    const users = await listUsers(user.role, user.restaurantId);
     return NextResponse.json({ users });
   } catch (e) {
     return NextResponse.json({ users: [], error: e instanceof Error ? e.message : 'Failed' });

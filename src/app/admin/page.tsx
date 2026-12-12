@@ -14,11 +14,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { formatPrice } from '@/lib/config';
 import Link from 'next/link';
+import { useAuth } from '@/contexts/auth-context';
 import type { AnalyticsSummary } from '@/types';
 
 const COLORS = ['#7C3AED', '#4F46E5', '#06B6D4', '#10B981', '#F59E0B'];
 
 export default function AdminDashboard() {
+  const { user } = useAuth();
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [staff, setStaff] = useState<{ id: string; name: string; role: string; ordersHandled: number; ordersCompleted: number; revenue: number }[]>([]);
 
@@ -27,11 +29,25 @@ export default function AdminDashboard() {
     fetch('/api/staff').then((r) => r.json()).then((d) => setStaff(d.staff ?? []));
   }, []);
 
-  if (!analytics) return <DashboardLayout role="admin"><div className="py-20 text-center">Loading...</div></DashboardLayout>;
+  const dashboardTitle =
+    user?.role === 'manager'
+      ? 'Manager Dashboard'
+      : user?.role === 'superadmin'
+        ? 'Super Admin Dashboard'
+        : 'Admin Dashboard';
+
+  if (!analytics) {
+    return (
+      <DashboardLayout role="admin">
+        <PageHeader title={dashboardTitle} description="Business overview and analytics" />
+        <div className="py-20 text-center">Loading...</div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout role="admin">
-      <PageHeader title="Admin Dashboard" description="Business overview and analytics" />
+      <PageHeader title={dashboardTitle} description="Business overview and analytics" />
       <StockAlertsBanner />
 
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">

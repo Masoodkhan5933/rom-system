@@ -38,6 +38,8 @@ export function mapProfile(
     last_name: string;
     phone: string | null;
     role: string;
+    restaurant_id?: string | null;
+    restaurant_name?: string | null;
   },
   emailVerified = true,
 ): SessionUser {
@@ -49,6 +51,8 @@ export function mapProfile(
     role: row.role as UserRole,
     emailVerified,
     phone: row.phone ?? undefined,
+    restaurantId: row.restaurant_id ?? undefined,
+    restaurantName: row.restaurant_name ?? undefined,
   };
 }
 
@@ -204,6 +208,7 @@ export function mapOrder(
     id: row.id,
     orderNumber: row.order_number,
     userId: row.user_id ?? undefined,
+    restaurantId: (row as OrderRow & { restaurant_id?: string | null }).restaurant_id ?? undefined,
     customerName: row.customer_name,
     customerEmail: row.customer_email,
     customerPhone: row.customer_phone,

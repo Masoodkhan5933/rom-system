@@ -14,7 +14,9 @@ export async function GET(request: Request) {
     const { user } = await getRequestAuth(request);
     const denied = requirePermission(user?.role, 'inventory:read');
     if (denied) return denied;
-    const ingredients = await getIngredients();
+    const ingredients = await getIngredients(
+      user && user.role !== 'superadmin' ? user.restaurantId : undefined,
+    );
     return apiOk({ ingredients });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Failed', 500);
@@ -29,7 +31,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = ingredientSchema.safeParse(body);
     if (!parsed.success) return apiError(parsed.error.issues[0]?.message ?? 'Invalid', 400);
-    const ingredient = await createIngredient(parsed.data);
+    const ingredient = await createIngredient(parsed.data, user?.restaurantId);
     return apiOk({ ingredient }, { status: 201 });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Failed', 500);

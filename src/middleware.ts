@@ -6,6 +6,7 @@ import type { UserRole } from '@/types';
 const publicExact = new Set([
   '/',
   '/menu',
+  '/restaurants',
   '/about',
   '/contact',
   '/privacy',
@@ -16,6 +17,7 @@ const publicExact = new Set([
   '/forgot-password',
   '/reset-password',
   '/verify-email',
+  '/auth/callback',
 ]);
 
 const authRoutes = new Set(['/login', '/signup', '/forgot-password']);
@@ -98,5 +100,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
 };

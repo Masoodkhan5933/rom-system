@@ -37,7 +37,7 @@ const paymentMethods: { method: PaymentMethod; label: string; icon: typeof Credi
 export default function CheckoutPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { items, couponCode, clearCart } = useCartStore();
+  const { items, couponCode, clearCart, restaurantId } = useCartStore();
   const [orderType, setOrderType] = useState<OrderType>('takeaway');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [tableNumber, setTableNumber] = useState('');
@@ -119,9 +119,10 @@ export default function CheckoutPage() {
     reloadAddresses();
   };
 
-  const visiblePayments = paymentMethods.filter((entry) =>
-    orderType === 'delivery' ? entry.method === 'cod' : entry.method !== 'cod',
-  );
+  const visiblePayments =
+    orderType === 'delivery'
+      ? paymentMethods.filter((entry) => entry.method === 'cod')
+      : paymentMethods.filter((entry) => entry.method === 'card' || entry.method === 'cash');
 
   const placeOrder = async (stripePaymentIntentId?: string) => {
     const phoneCheck = parsePkPhone(phone, true);
@@ -150,6 +151,7 @@ export default function CheckoutPage() {
           couponCode: couponCode || undefined,
           paymentMethod,
           stripePaymentIntentId,
+          restaurantId: restaurantId ?? undefined,
         }),
       });
       const data = await res.json();
@@ -301,6 +303,9 @@ export default function CheckoutPage() {
           <Card className="border-white/10 bg-card/60 backdrop-blur-sm">
             <CardHeader><CardTitle>Payment Method</CardTitle></CardHeader>
             <CardContent>
+              {orderType !== 'delivery' && (
+                <p className="mb-3 text-sm text-muted-foreground">Pay by card or cash.</p>
+              )}
               <div className={cn('grid gap-3', visiblePayments.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
                 {visiblePayments.map(({ method, label, icon: Icon }) => (
                   <button
@@ -324,6 +329,7 @@ export default function CheckoutPage() {
                   amount={Math.max(estimatedTotal, 500)}
                   metadata={{ customerEmail: email }}
                   onSuccess={(piId) => placeOrder(piId)}
+                  onFallback={() => placeOrder()}
                 />
               ) : (
                 <Button

@@ -32,13 +32,15 @@ async function attachRecipes(
   });
 }
 
-export async function getCategories(): Promise<MenuCategory[]> {
+export async function getCategories(restaurantId?: string): Promise<MenuCategory[]> {
   const supabase = await db(true);
-  const { data, error } = await supabase
-    .from('categories')
-    .select('*')
-    .order('sort_order', { ascending: true });
-  if (error) throw new Error(error.message);
+  let query = supabase.from('categories').select('*').order('sort_order', { ascending: true });
+  if (restaurantId) query = query.eq('restaurant_id', restaurantId);
+  const { data, error } = await query;
+  if (error) {
+    if (restaurantId && error.message.includes('restaurant_id')) return getCategories();
+    throw new Error(error.message);
+  }
   return (data ?? []).map(mapCategory);
 }
 
@@ -48,9 +50,11 @@ export async function getMenuItems(filters?: {
   popular?: boolean;
   featured?: boolean;
   availableOnly?: boolean;
+  restaurantId?: string;
 }): Promise<MenuItem[]> {
   const supabase = await db(true);
   let query = supabase.from('menu_items').select('*').order('name');
+  if (filters?.restaurantId) query = query.eq('restaurant_id', filters.restaurantId);
 
   const forCustomers = filters?.availableOnly !== false;
   if (forCustomers) {
@@ -61,7 +65,12 @@ export async function getMenuItems(filters?: {
   if (filters?.featured) query = query.eq('is_featured', true);
 
   const { data, error } = await query;
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (filters?.restaurantId && error.message.includes('restaurant_id')) {
+      return getMenuItems({ ...filters, restaurantId: undefined });
+    }
+    throw new Error(error.message);
+  }
 
   let items = await attachRecipes((data ?? []).map(mapMenuItem), { forCustomers });
 
@@ -106,26 +115,28 @@ export type MenuItemInput = Omit<MenuItem, 'id' | 'recipe' | 'stockStatus' | 'in
 
 export async function createMenuItem(input: MenuItemInput): Promise<MenuItem> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from('menu_items')
-    .insert({
-      category_id: input.categoryId,
-      subcategory_id: input.subcategoryId ?? null,
-      name: input.name,
-      description: input.description,
-      image: input.image,
-      base_price: input.basePrice,
-      sizes: input.sizes ?? [],
-      addons: input.addons ?? [],
-      is_available: input.isAvailable,
-      is_popular: input.isPopular,
-      is_featured: input.isFeatured,
-      prep_time_minutes: input.prepTimeMinutes,
-      tags: input.tags ?? [],
-      discount_percent: input.discountPercent ?? null,
-    })
-    .select('*')
-    .single();
+  const row = {
+    category_id: input.categoryId,
+    subcategory_id: input.subcategoryId ?? null,
+    name: input.name,
+    description: input.description,
+    image: input.image,
+    base_price: input.basePrice,
+    sizes: input.sizes ?? [],
+    addons: input.addons ?? [],
+    is_available: input.isAvailable,
+    is_popular: input.isPopular,
+    is_featured: input.isFeatured,
+    prep_time_minutes: input.prepTimeMinutes,
+    tags: input.tags ?? [],
+    discount_percent: input.discountPercent ?? null,
+    ...(input.restaurantId ? { restaurant_id: input.restaurantId } : {}),
+  };
+  let { data, error } = await supabase.from('menu_items').insert(row).select('*').single();
+  if (error?.message?.includes('restaurant_id')) {
+    const { restaurant_id: _ignored, ...withoutRestaurant } = row;
+    ({ data, error } = await supabase.from('menu_items').insert(withoutRestaurant).select('*').single());
+  }
   if (error) throw new Error(error.message);
 
   if (input.recipe) {

@@ -6,17 +6,22 @@ import { menuItemSchema } from '@/schemas';
 
 export async function GET(request: Request) {
   try {
+    const { user } = await getRequestAuth(request);
     const { searchParams } = new URL(request.url);
     const includeCategories = searchParams.get('categories') === '1';
+    const requested = searchParams.get('restaurantId') ?? undefined;
+    const restaurantId =
+      user && user.role !== 'customer' && user.role !== 'superadmin' ? user.restaurantId : requested;
     const items = await getMenuItems({
       categoryId: searchParams.get('categoryId') ?? undefined,
       search: searchParams.get('search') ?? undefined,
       popular: searchParams.get('popular') === '1',
       featured: searchParams.get('featured') === '1',
       availableOnly: searchParams.get('all') !== '1',
+      restaurantId,
     });
     if (includeCategories) {
-      const categories = await getCategories();
+      const categories = await getCategories(restaurantId);
       return apiOk({ items, categories });
     }
     return apiOk({ items });
@@ -37,6 +42,7 @@ export async function POST(request: Request) {
 
     const item = await createMenuItem({
       ...parsed.data,
+      restaurantId: user?.restaurantId,
       sizes: body.sizes ?? [],
       addons: body.addons ?? [],
       recipe: body.recipe,

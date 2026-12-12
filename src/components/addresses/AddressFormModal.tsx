@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -85,6 +85,8 @@ export function AddressFormModal({
   const [form, setForm] = useState<AddressDraft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const suppressGeocodeUntil = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -109,7 +111,37 @@ export function AddressFormModal({
     }
   }, [open, initial]);
 
+  useEffect(() => {
+    if (!open) return;
+    if (Date.now() < suppressGeocodeUntil.current) return;
+    const street = form.line1.trim();
+    const city = form.city.trim();
+    if (street.length < 4 && city.length < 3) return;
+    const query = [street, form.line2.trim(), city, form.postcode.trim(), 'Pakistan'].filter(Boolean).join(', ');
+    const handle = window.setTimeout(async () => {
+      setSearching(true);
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=pk&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!res.ok) return;
+        const rows = (await res.json()) as { lat?: string; lon?: string }[];
+        const hit = rows[0];
+        if (!hit?.lat || !hit.lon) return;
+        const latitude = Number(hit.lat);
+        const longitude = Number(hit.lon);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        setForm((current) => ({ ...current, latitude, longitude }));
+      } catch {
+        // The typed address is kept if the map cannot find it.
+      } finally {
+        setSearching(false);
+      }
+    }, 700);
+    return () => window.clearTimeout(handle);
+  }, [open, form.line1, form.line2, form.city, form.postcode]);
+
   const applyPin = async (lat: number, lng: number) => {
+    suppressGeocodeUntil.current = Date.now() + 4000;
     setForm((current) => ({ ...current, latitude: lat, longitude: lng }));
     try {
       const found = await reverseGeocode(lat, lng);
@@ -232,7 +264,9 @@ export function AddressFormModal({
             </div>
             <AddressMap latitude={form.latitude} longitude={form.longitude} onPick={applyPin} />
             <p className="text-xs text-muted-foreground">
-              Click the map to drop a pin. Street and city fill in when the map can read them.
+              {searching
+                ? 'Finding that address on the map...'
+                : 'Type the street and city and the pin moves there. Tap the map if you want to adjust it.'}
             </p>
           </div>
 

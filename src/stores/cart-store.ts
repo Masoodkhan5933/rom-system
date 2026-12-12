@@ -7,6 +7,9 @@ import type { CartItemSelection } from '@/types';
 interface CartState {
   items: CartItemSelection[];
   couponCode: string | null;
+  restaurantId: string | null;
+  restaurantName: string | null;
+  setRestaurant: (id: string, name: string) => void;
   addItem: (item: CartItemSelection) => void;
   removeItem: (menuItemId: string, sizeId?: string) => void;
   updateQuantity: (menuItemId: string, quantity: number, sizeId?: string) => void;
@@ -25,6 +28,15 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
       couponCode: null,
+      restaurantId: null,
+      restaurantName: null,
+      setRestaurant: (id, name) =>
+        set((state) => {
+          if (state.restaurantId && state.restaurantId !== id) {
+            return { restaurantId: id, restaurantName: name, items: [], couponCode: null };
+          }
+          return { restaurantId: id, restaurantName: name };
+        }),
       addItem: (item) =>
         set((state) => {
           const key = itemKey(item);
@@ -58,7 +70,7 @@ export const useCartStore = create<CartState>()(
           ),
         })),
       setCoupon: (couponCode) => set({ couponCode }),
-      clearCart: () => set({ items: [], couponCode: null }),
+      clearCart: () => set({ items: [], couponCode: null, restaurantId: null, restaurantName: null }),
       itemCount: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
     }),
     { name: 'savora-cart' },

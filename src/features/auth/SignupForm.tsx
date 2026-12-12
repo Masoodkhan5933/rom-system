@@ -39,10 +39,18 @@ export function SignupForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
+      const raw = await res.text();
+      let result: { error?: string; data?: { message?: string; accessToken?: string | null } } = {};
+      if (raw) {
+        try {
+          result = JSON.parse(raw);
+        } catch {
+          throw new Error('Account creation did not complete. Please try again in a moment.');
+        }
+      }
       if (!res.ok) throw new Error(result.error ?? 'Signup failed');
-      toast.success(result.data?.message ?? 'Account created successfully!');
-      router.push(result.data?.accessToken ? '/dashboard' : '/verify-email');
+      toast.success(result.data?.message ?? 'Account created. You are signed in.');
+      router.push(result.data?.accessToken ? '/dashboard' : '/login');
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Signup failed');
@@ -55,6 +63,7 @@ export function SignupForm() {
     <Card className="border-white/10 bg-card/60 shadow-xl backdrop-blur-xl">
       <CardHeader className="text-center">
         <CardTitle className="text-2xl">Create your account</CardTitle>
+        <p className="text-sm text-muted-foreground">Sign up and start ordering. No email confirmation.</p>
         <CardDescription>
           Already have an account? <Link href="/login" className="text-violet-600 hover:underline">Sign in</Link>
         </CardDescription>

@@ -30,6 +30,24 @@ export interface SessionUser {
   role: UserRole;
   emailVerified: boolean;
   phone?: string;
+  restaurantId?: string;
+  restaurantName?: string;
+}
+
+export interface Restaurant {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  cuisine: string;
+  phone: string;
+  email: string;
+  address: string;
+  city: string;
+  image: string;
+  isActive: boolean;
+  maxPreparingOrders: number;
+  createdAt: string;
 }
 
 export interface Address {
@@ -68,6 +86,7 @@ export interface MenuItemRecipeLine {
 
 export interface MenuItem {
   id: string;
+  restaurantId?: string;
   categoryId: string;
   subcategoryId?: string;
   name: string;
@@ -135,6 +154,7 @@ export interface Order {
   id: string;
   orderNumber: string;
   userId?: string;
+  restaurantId?: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -236,6 +256,8 @@ export interface ProfileUser {
   lastName: string;
   phone?: string;
   role: UserRole;
+  restaurantId?: string;
+  restaurantName?: string;
   createdAt: string;
   updatedAt: string;
 }

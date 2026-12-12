@@ -48,10 +48,12 @@ export function StripePayment({
   amount,
   metadata,
   onSuccess,
+  onFallback,
 }: {
   amount: number;
   metadata: Record<string, string>;
   onSuccess: (piId: string) => void;
+  onFallback?: () => void;
 }) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,8 +74,13 @@ export function StripePayment({
 
   if (error) {
     return (
-      <div className="py-6 text-center text-sm text-muted-foreground">
-        Card payments unavailable ({error}). Please choose Cash or COD.
+      <div className="space-y-3 py-2 text-center text-sm text-muted-foreground">
+        <p>The online card form is unavailable. You can still place the order and pay by card at the restaurant.</p>
+        {onFallback && (
+          <Button onClick={onFallback} className="w-full bg-gradient-to-r from-violet-600 to-indigo-600" size="lg">
+            Place order — pay by card
+          </Button>
+        )}
       </div>
     );
   }

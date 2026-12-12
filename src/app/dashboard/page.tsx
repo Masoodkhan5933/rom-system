@@ -2,99 +2,66 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ClipboardList, Heart, MapPin, ArrowRight, Clock, Plus } from 'lucide-react';
+import { ClipboardList, Heart, MapPin, ArrowRight } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { RemoteImage } from '@/components/shared/RemoteImage';
 import { formatPrice } from '@/lib/config';
 import { useAuth } from '@/contexts/auth-context';
-import { useCartStore } from '@/stores/cart-store';
-import { toast } from 'sonner';
-import type { MenuItem, Order } from '@/types';
+import type { Order, Restaurant } from '@/types';
 
 export default function CustomerDashboard() {
   const { user } = useAuth();
-  const addItem = useCartStore((s) => s.addItem);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
 
   useEffect(() => {
     fetch('/api/orders?limit=5')
       .then((r) => r.json())
       .then((data) => setOrders(data.orders ?? []));
-    fetch('/api/menu')
+    fetch('/api/restaurants')
       .then((r) => r.json())
-      .then((data) => setMenu(data.items ?? []));
+      .then((data) => setRestaurants(data.restaurants ?? []));
   }, []);
 
   const activeOrders = orders.filter((o) => !['completed', 'cancelled', 'delivered'].includes(o.status));
-
-  const addDish = (item: MenuItem) => {
-    if (item.inStock === false || item.stockStatus === 'out' || !item.isAvailable) {
-      toast.error(`${item.name} is out of stock`);
-      return;
-    }
-    addItem({ menuItemId: item.id, quantity: 1, sizeId: item.sizes[0]?.id, addonIds: [] });
-    toast.success(`${item.name} added to cart`);
-  };
 
   return (
     <DashboardLayout role="customer">
       <PageHeader
         title={`Welcome back, ${user?.firstName}!`}
-        description="Order from the menu, then check your recent orders"
+        description="Choose a restaurant, then check your recent orders"
       />
 
       <Card className="border-white/10 bg-card/60 backdrop-blur-sm">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Menu</CardTitle>
-          <Link href="/menu">
+          <CardTitle>Restaurants</CardTitle>
+          <Link href="/restaurants">
             <Button variant="ghost" size="sm">
               View all <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </Link>
         </CardHeader>
         <CardContent>
-          {menu.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Menu is loading...</p>
+          {restaurants.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Restaurants will show here once they are added.</p>
           ) : (
             <div className="flex gap-4 overflow-x-auto pb-2">
-              {menu.map((item) => {
-                const price = item.discountPercent
-                  ? Math.round(item.basePrice * (1 - item.discountPercent / 100))
-                  : item.basePrice;
-                const out = item.inStock === false || item.stockStatus === 'out' || !item.isAvailable;
-                return (
-                  <div
-                    key={item.id}
-                    className="w-52 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-background"
-                  >
-                    <div className="relative h-32">
-                      <RemoteImage src={item.image} alt={item.name} fill className="object-cover" />
-                    </div>
-                    <div className="space-y-2 p-3">
-                      <div>
-                        <p className="line-clamp-1 font-medium">{item.name}</p>
-                        <p className="text-sm text-violet-600">{formatPrice(price)}</p>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {item.prepTimeMinutes} min
-                        </span>
-                        <Button size="sm" variant="outline" disabled={out} onClick={() => addDish(item)}>
-                          <Plus className="mr-1 h-3 w-3" />
-                          {out ? 'Out' : 'Add'}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {restaurants.map((restaurant) => (
+                <Link
+                  key={restaurant.id}
+                  href={`/menu?restaurant=${restaurant.id}`}
+                  className="w-56 shrink-0 rounded-2xl border border-border/60 bg-background p-4"
+                >
+                  <p className="font-medium">{restaurant.name}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {[restaurant.cuisine, restaurant.city].filter(Boolean).join(' · ') || 'Open'}
+                  </p>
+                </Link>
+              ))}
             </div>
           )}
         </CardContent>
@@ -116,7 +83,7 @@ export default function CustomerDashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             {orders.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No orders yet. Scroll the menu above to start one.</p>
+              <p className="text-sm text-muted-foreground">No orders yet. Choose a restaurant above to start one.</p>
             ) : (
               orders.slice(0, 5).map((order) => (
                 <Link key={order.id} href={`/orders/${order.id}`} className="flex items-center justify-between rounded-xl border border-border/50 p-3 transition-colors hover:bg-muted/50">

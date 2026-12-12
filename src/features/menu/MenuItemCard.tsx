@@ -36,7 +36,6 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
       sizeId: item.sizes[0]?.id,
       addonIds: [],
     });
-    toast.success(`${item.name} added to cart`);
   };
 
   return (

@@ -10,6 +10,34 @@ function getResend() {
 
 const from = `${siteConfig.name} <${siteConfig.email}>`;
 
+export async function sendAccountConfirmationEmail(
+  email: string,
+  firstName: string,
+  confirmUrl: string,
+) {
+  const resend = getResend();
+  if (!resend || !confirmUrl) return false;
+  const fromAddress = process.env.RESEND_FROM_EMAIL || from;
+  await resend.emails.send({
+    from: fromAddress,
+    to: email,
+    subject: `Confirm your ${siteConfig.name} account`,
+    html: `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+        <h1 style="color: #6366f1;">Confirm your email</h1>
+        <p>Hi ${firstName}, thanks for creating a ${siteConfig.name} account.</p>
+        <p>Confirm this email address to finish signing up. The link expires after a short time.</p>
+        <a href="${confirmUrl}"
+           style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none;">
+          Confirm email
+        </a>
+        <p style="color: #64748b; font-size: 13px;">If you did not create this account, you can ignore this message.</p>
+      </div>
+    `,
+  });
+  return true;
+}
+
 export async function sendWelcomeEmail(user: SessionUser) {
   const resend = getResend();
   if (!resend) return;

@@ -81,6 +81,7 @@ export const checkoutSchema = z.object({
   notes: z.string().max(500).nullish().transform((v) => v ?? undefined),
   couponCode: z.string().nullish().transform((v) => v ?? undefined),
   paymentMethod: z.enum(['card', 'cash', 'cod']),
+  restaurantId: z.string().uuid().nullish().transform((v) => v ?? undefined),
   stripePaymentIntentId: z.string().nullish().transform((v) => v ?? undefined),
 }).superRefine((data, ctx) => {
   if (data.type === 'delivery' && data.paymentMethod !== 'cod') {

@@ -19,6 +19,7 @@ export async function GET(request: Request) {
     const isStaff = STAFF_ROLES.includes(user.role);
     const orders = await getOrders({
       userId: isStaff ? undefined : user.id,
+      restaurantId: isStaff && user.role !== 'superadmin' ? user.restaurantId : undefined,
       status: statuses,
       limit: searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined,
     });

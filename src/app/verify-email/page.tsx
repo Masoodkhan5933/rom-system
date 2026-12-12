@@ -2,14 +2,22 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
 import { hasSupabaseConfig, createClient } from '@/lib/supabase/client';
 import MarketingNavbar from '@/components/layout/MarketingNavbar';
 import MarketingFooter from '@/components/layout/MarketingFooter';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export default function VerifyEmailPage() {
+  const searchParams = useSearchParams();
   const [status, setStatus] = useState<'checking' | 'verified' | 'pending'>('checking');
+  const [email, setEmail] = useState(searchParams.get('email') ?? '');
+  const [sending, setSending] = useState(false);
+  const linkError = searchParams.get('error');
 
   useEffect(() => {
     if (!hasSupabaseConfig()) {
@@ -22,6 +30,30 @@ export default function VerifyEmailPage() {
       else setStatus('pending');
     });
   }, []);
+
+  const resend = async () => {
+    setSending(true);
+    try {
+      const res = await fetch('/api/v1/auth/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const raw = await res.text();
+      let result: { error?: string; data?: { message?: string } } = {};
+      try {
+        result = raw ? JSON.parse(raw) : {};
+      } catch {
+        throw new Error('Could not send the confirmation email. Please try again.');
+      }
+      if (!res.ok) throw new Error(result.error ?? 'Could not send the confirmation email');
+      toast.success(result.data?.message ?? 'Confirmation message sent.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not send the confirmation email');
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <>
@@ -44,10 +76,31 @@ export default function VerifyEmailPage() {
               </>
             )}
             {status === 'pending' && (
-              <p className="text-muted-foreground">
-                Check your inbox for a verification link from Supabase Auth. After confirming,
-                refresh this page or sign in again.
-              </p>
+              <>
+                <p className="text-muted-foreground">
+                  We sent a confirmation message to the email address used to create the account.
+                  Open that message and click the link to activate the account.
+                </p>
+                {linkError && <p className="text-sm text-destructive">{linkError}</p>}
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-email">Email</Label>
+                  <Input
+                    id="confirm-email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="name@email.com"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sending || !email}
+                  onClick={resend}
+                >
+                  {sending ? 'Sending...' : 'Resend confirmation email'}
+                </Button>
+              </>
             )}
           </CardContent>
         </Card>

@@ -6,6 +6,7 @@ export type DbUserRole =
   | 'manager'
   | 'waiter'
   | 'kitchen'
+  | 'cashier'
   | 'customer';
 
 export interface Database {

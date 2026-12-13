@@ -23,6 +23,8 @@ import {
 import { unitKindFor } from '@/lib/inventory-units';
 import { formatPkPhone, normalizePkPhone, PK_PHONE_ERROR } from '@/lib/phone';
 import { writeAdjustmentMarker } from '@/lib/order-adjustment';
+import { CASHIER_ROLES } from '@/lib/rbac/permissions';
+import { sendPaymentConfirmation } from '@/services/email-service';
 
 export async function getSettings(): Promise<RestaurantSettings> {
   const supabase = createAdminClient();
@@ -437,6 +439,8 @@ export async function updateOrderStatus(
     if (!allowed.includes(status)) {
       throw new Error('You can accept a new dine-in or takeaway order, or mark a ready order completed');
     }
+  } else if (actorRole === 'cashier') {
+    throw new Error('Cashiers confirm payment only. The waiter marks the order delivered.');
   }
 
   if (status === 'preparing' && current.status !== 'preparing') {
@@ -488,6 +492,58 @@ export async function updateOrderStatus(
   }
 
   return (await getOrderById(id))!;
+}
+
+export async function markOrderPaid(
+  id: string,
+  actor: { id: string; role: UserRole; restaurantId?: string },
+): Promise<Order> {
+  if (!CASHIER_ROLES.includes(actor.role)) {
+    throw new Error('Only the cashier can mark a cash payment as paid');
+  }
+
+  const current = await getOrderById(id);
+  if (!current) throw new Error('Order not found');
+  if (
+    actor.role !== 'superadmin' &&
+    actor.restaurantId &&
+    current.restaurantId &&
+    actor.restaurantId !== current.restaurantId
+  ) {
+    throw new Error('This order belongs to another restaurant');
+  }
+  if (current.paymentMethod === 'card') {
+    throw new Error('Card payments are confirmed automatically when the card payment succeeds');
+  }
+  if (current.paymentMethod !== 'cash' && current.paymentMethod !== 'cod') {
+    throw new Error('Only cash and cash-on-delivery can be confirmed at the counter');
+  }
+  if (current.paymentStatus === 'paid') return current;
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from('orders')
+    .update({ payment_status: 'paid' })
+    .eq('id', id);
+  if (error) throw new Error(error.message);
+
+  await supabase.from('order_status_events').insert({
+    order_id: id,
+    status: current.status,
+    note: 'Cash payment received at the counter',
+    created_by: actor.id,
+  });
+
+  const updated = await getOrderById(id);
+  if (!updated) throw new Error('Order not found');
+
+  try {
+    await sendPaymentConfirmation(updated);
+  } catch {
+    // Payment is already recorded. A missing email must not undo it.
+  }
+
+  return updated;
 }
 
 export async function getIngredients(restaurantId?: string): Promise<Ingredient[]> {
@@ -1020,7 +1076,7 @@ export async function getStaffPerformance(): Promise<StaffPerformance[]> {
   const { data: people, error } = await supabase
     .from('profiles')
     .select('id, email, first_name, last_name, role, phone')
-    .in('role', ['waiter', 'kitchen', 'manager']);
+    .in('role', ['waiter', 'kitchen', 'cashier', 'manager']);
   if (error) throw new Error(error.message);
 
   const [{ data: orders }, { data: events }] = await Promise.all([

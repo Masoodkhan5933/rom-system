@@ -4,6 +4,7 @@ export type UserRole =
   | 'manager'
   | 'waiter'
   | 'kitchen'
+  | 'cashier'
   | 'customer';
 
 export type OrderType = 'dine-in' | 'takeaway' | 'delivery';
@@ -87,6 +88,7 @@ export interface MenuItemRecipeLine {
 export interface MenuItem {
   id: string;
   restaurantId?: string;
+  restaurantName?: string;
   categoryId: string;
   subcategoryId?: string;
   name: string;

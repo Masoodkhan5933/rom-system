@@ -1,4 +1,4 @@
-import { adjustOrderItem, getOrderById, updateOrderStatus } from '@/services/order-service';
+import { adjustOrderItem, getOrderById, markOrderPaid, updateOrderStatus } from '@/services/order-service';
 import { getRequestAuth } from '@/lib/api/auth';
 import { apiOk, apiError } from '@/lib/api/response';
 import { orderItemAdjustmentSchema, orderStatusSchema } from '@/schemas';
@@ -28,6 +28,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (!user || !STAFF_ROLES.includes(user.role)) return apiError('Forbidden', 403);
     const { id } = await ctx.params;
     const body = await request.json();
+    if (body?.paymentStatus === 'paid') {
+      const order = await markOrderPaid(id, {
+        id: user.id,
+        role: user.role,
+        restaurantId: user.restaurantId,
+      });
+      return apiOk({ order });
+    }
     if (body?.action === 'adjust-item') {
       if (!MANAGER_PLUS.includes(user.role)) return apiError('Forbidden', 403);
       const parsed = orderItemAdjustmentSchema.safeParse(body);

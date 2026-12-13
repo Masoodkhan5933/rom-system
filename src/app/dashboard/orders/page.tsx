@@ -24,7 +24,7 @@ export default function CustomerOrdersPage() {
       <PageHeader title="Order History" description="View and track all your orders" />
 
       {orders.length === 0 ? (
-        <EmptyState icon={ClipboardList} title="No orders yet" description="Place your first order from our menu." actionLabel="Browse Menu" onAction={() => window.location.href = '/menu'} />
+        <EmptyState icon={ClipboardList} title="No orders yet" description="Place your first order from the menu." actionLabel="Browse Menu" onAction={() => window.location.href = '/dashboard'} />
       ) : (
         <div className="space-y-3">
           {orders.map((order) => (
@@ -35,6 +35,7 @@ export default function CustomerOrdersPage() {
               </div>
               <div className="text-right">
                 <Badge>{order.status}</Badge>
+                <p className="mt-1 text-xs capitalize text-muted-foreground">{order.paymentStatus}</p>
                 <p className="mt-1 font-bold">{formatPrice(order.total)}</p>
               </div>
             </Link>

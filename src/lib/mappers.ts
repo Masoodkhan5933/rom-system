@@ -81,8 +81,10 @@ export function mapCategory(row: CategoryRow): MenuCategory {
 }
 
 export function mapMenuItem(row: MenuRow): MenuItem {
+  const restaurantId = (row as MenuRow & { restaurant_id?: string | null }).restaurant_id ?? undefined;
   return {
     id: row.id,
+    restaurantId,
     categoryId: row.category_id,
     subcategoryId: row.subcategory_id ?? undefined,
     name: row.name,

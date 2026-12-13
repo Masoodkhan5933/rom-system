@@ -11,6 +11,7 @@ import {
   Package,
   Ticket,
   CreditCard,
+  Banknote,
   BarChart3,
   Settings,
   LogOut,
@@ -29,7 +30,7 @@ import type { UserRole } from '@/types';
 
 const navByRole: Record<string, { href: string; label: string; icon: typeof LayoutDashboard }[]> = {
   customer: [
-    { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+    { href: '/dashboard', label: 'Menu', icon: UtensilsCrossed },
     { href: '/dashboard/orders', label: 'My Orders', icon: ClipboardList },
     { href: '/dashboard/favorites', label: 'Favorites', icon: Flame },
     { href: '/dashboard/addresses', label: 'Addresses', icon: Package },
@@ -44,6 +45,9 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
   kitchen: [
     { href: '/kitchen', label: 'Kitchen Display', icon: Flame },
   ],
+  cashier: [
+    { href: '/cashier', label: 'Payments', icon: Banknote },
+  ],
   manager: [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
@@ -52,6 +56,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/admin/inventory', label: 'Inventory', icon: Package },
     { href: '/admin/coupons', label: 'Coupons', icon: Ticket },
     { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+    { href: '/cashier', label: 'Counter', icon: Banknote },
     { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
     { href: '/admin/settings', label: 'Settings', icon: Settings },
   ],
@@ -64,6 +69,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/admin/inventory', label: 'Inventory', icon: Package },
     { href: '/admin/coupons', label: 'Coupons', icon: Ticket },
     { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+    { href: '/cashier', label: 'Counter', icon: Banknote },
     { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
     { href: '/admin/settings', label: 'Settings', icon: Settings },
   ],
@@ -77,6 +83,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/admin/inventory', label: 'Inventory', icon: Package },
     { href: '/admin/coupons', label: 'Coupons', icon: Ticket },
     { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+    { href: '/cashier', label: 'Counter', icon: Banknote },
     { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
     { href: '/admin/settings', label: 'Settings', icon: Settings },
   ],
@@ -120,7 +127,7 @@ export function DashboardSidebar({ role }: { role: UserRole }) {
         <nav className="flex-1 space-y-1 overflow-y-auto p-4">
           {links.map((link) => {
             const Icon = link.icon;
-            const active = pathname === link.href || (link.href !== '/admin' && link.href !== '/dashboard' && link.href !== '/staff' && link.href !== '/kitchen' && pathname.startsWith(link.href));
+            const active = pathname === link.href || (link.href !== '/admin' && link.href !== '/dashboard' && link.href !== '/staff' && link.href !== '/kitchen' && link.href !== '/cashier' && pathname.startsWith(link.href));
             return (
               <Link
                 key={link.href}

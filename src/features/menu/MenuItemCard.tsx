@@ -19,6 +19,7 @@ interface MenuItemCardProps {
 
 export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
   const addItem = useCartStore((s) => s.addItem);
+  const setRestaurant = useCartStore((s) => s.setRestaurant);
   const price = item.discountPercent
     ? Math.round(item.basePrice * (1 - item.discountPercent / 100))
     : item.basePrice;
@@ -30,6 +31,9 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
       toast.error(`${item.name} is out of stock`);
       return;
     }
+    if (item.restaurantId) {
+      setRestaurant(item.restaurantId, item.restaurantName ?? 'Restaurant');
+    }
     addItem({
       menuItemId: item.id,
       quantity: 1,
@@ -40,11 +44,12 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
 
   return (
     <motion.div
+      className="h-full"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05 }}
     >
-      <Card className="group overflow-hidden border-white/10 bg-card/60 backdrop-blur-sm transition-all hover:shadow-xl">
+      <Card className="group flex h-full flex-col overflow-hidden border-white/10 bg-card/60 backdrop-blur-sm transition-all hover:shadow-xl">
         <div className="relative aspect-[4/3] overflow-hidden">
           <RemoteImage
             src={item.image}
@@ -64,10 +69,13 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
             <Badge className="absolute right-3 top-3 bg-emerald-600">-{item.discountPercent}%</Badge>
           )}
         </div>
-        <CardContent className="p-4">
+        <CardContent className="flex flex-1 flex-col p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="font-semibold leading-tight">{item.name}</h3>
+              {item.restaurantName && (
+                <p className="mt-0.5 text-sm font-medium text-violet-600">{item.restaurantName}</p>
+              )}
               <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
             </div>
           </div>
@@ -81,7 +89,7 @@ export function MenuItemCard({ item, index = 0 }: MenuItemCardProps) {
               4.8
             </span>
           </div>
-          <div className="mt-4 flex items-center justify-between">
+          <div className="mt-auto flex items-center justify-between pt-4">
             <div>
               {item.discountPercent ? (
                 <div className="flex items-center gap-2">

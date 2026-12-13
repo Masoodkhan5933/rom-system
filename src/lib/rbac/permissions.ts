@@ -6,6 +6,7 @@ export const ALL_ROLES: UserRole[] = [
   'manager',
   'waiter',
   'kitchen',
+  'cashier',
   'customer',
 ];
 
@@ -15,10 +16,14 @@ export const STAFF_ROLES: UserRole[] = [
   'manager',
   'waiter',
   'kitchen',
+  'cashier',
 ];
 
 export const MANAGER_PLUS: UserRole[] = ['superadmin', 'admin', 'manager'];
 export const ADMIN_PLUS: UserRole[] = ['superadmin', 'admin'];
+
+/** Who may confirm cash and cash-on-delivery at the counter */
+export const CASHIER_ROLES: UserRole[] = ['cashier', 'manager', 'admin', 'superadmin'];
 
 export const roleHome: Record<UserRole, string> = {
   superadmin: '/admin',
@@ -26,6 +31,7 @@ export const roleHome: Record<UserRole, string> = {
   manager: '/admin',
   waiter: '/staff',
   kitchen: '/kitchen',
+  cashier: '/cashier',
   customer: '/dashboard',
 };
 
@@ -35,6 +41,7 @@ export const roleLabels: Record<UserRole, string> = {
   manager: 'Manager',
   waiter: 'Waiter',
   kitchen: 'Kitchen Staff',
+  cashier: 'Cashier',
   customer: 'Customer',
 };
 
@@ -43,6 +50,7 @@ export const portalRoles: Record<string, UserRole[]> = {
   '/dashboard': ['customer'],
   '/staff': ['waiter', 'manager', 'admin', 'superadmin'],
   '/kitchen': ['kitchen', 'manager', 'admin', 'superadmin'],
+  '/cashier': ['cashier', 'manager', 'admin', 'superadmin'],
   '/admin': ['manager', 'admin', 'superadmin'],
 };
 
@@ -59,17 +67,17 @@ export function canManageUsers(actor: UserRole | null | undefined): boolean {
  */
 export function visibleRolesFor(actor: UserRole): UserRole[] {
   if (actor === 'superadmin') return [...ALL_ROLES];
-  if (actor === 'admin') return ['manager', 'waiter', 'kitchen', 'customer'];
+  if (actor === 'admin') return ['manager', 'waiter', 'kitchen', 'cashier', 'customer'];
   return [];
 }
 
 /** Roles the actor may assign when creating/updating users */
 export function assignableRolesFor(actor: UserRole): UserRole[] {
   if (actor === 'superadmin') {
-    return ['admin', 'manager', 'waiter', 'kitchen', 'customer'];
+    return ['admin', 'manager', 'waiter', 'kitchen', 'cashier', 'customer'];
   }
   if (actor === 'admin') {
-    return ['manager', 'waiter', 'kitchen', 'customer'];
+    return ['manager', 'waiter', 'kitchen', 'cashier', 'customer'];
   }
   return [];
 }
@@ -112,7 +120,8 @@ export type Permission =
   | 'reports:read'
   | 'tables:manage'
   | 'analytics:read'
-  | 'staff:read';
+  | 'staff:read'
+  | 'payments:collect';
 
 const rolePermissions: Record<UserRole, Permission[]> = {
   superadmin: [
@@ -129,6 +138,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'tables:manage',
     'analytics:read',
     'staff:read',
+    'payments:collect',
   ],
   admin: [
     'menu:manage',
@@ -143,6 +153,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'tables:manage',
     'analytics:read',
     'staff:read',
+    'payments:collect',
   ],
   manager: [
     'inventory:read',
@@ -154,9 +165,11 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     'tables:manage',
     'analytics:read',
     'staff:read',
+    'payments:collect',
   ],
   waiter: ['orders:manage', 'tables:manage', 'inventory:read'],
   kitchen: ['orders:kitchen', 'inventory:read'],
+  cashier: ['payments:collect'],
   customer: [],
 };
 

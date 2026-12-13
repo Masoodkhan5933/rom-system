@@ -35,7 +35,7 @@ function requiredRoles(pathname: string): UserRole[] | null {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return roles;
   }
   if (pathname.startsWith('/checkout') || pathname.startsWith('/orders/')) {
-    return ['customer', 'waiter', 'kitchen', 'manager', 'admin', 'superadmin'];
+    return ['customer', 'waiter', 'kitchen', 'cashier', 'manager', 'admin', 'superadmin'];
   }
   return null;
 }

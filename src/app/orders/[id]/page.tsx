@@ -90,7 +90,20 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
               <div className="text-sm">
                 <p><span className="text-muted-foreground">Type:</span> {order.type}</p>
                 {order.tableNumber && <p><span className="text-muted-foreground">Table:</span> {order.tableNumber}</p>}
-                <p><span className="text-muted-foreground">Payment:</span> {order.paymentMethod}</p>
+                <p>
+                  <span className="text-muted-foreground">Payment:</span>{' '}
+                  <span className="capitalize">{order.paymentMethod === 'cod' ? 'cash on delivery' : order.paymentMethod}</span>
+                  {' · '}
+                  <span className="capitalize">{order.paymentStatus}</span>
+                </p>
+                {order.paymentStatus === 'pending' && (order.paymentMethod === 'cash' || order.paymentMethod === 'cod') && (
+                  <p className="mt-1 text-amber-700 dark:text-amber-300">
+                    Pay at the counter. The cashier confirms it here once the cash is received.
+                  </p>
+                )}
+                {order.paymentStatus === 'paid' && (
+                  <p className="mt-1 text-emerald-700 dark:text-emerald-300">Payment received.</p>
+                )}
               </div>
               <Separator />
               {order.items.map((item) => (

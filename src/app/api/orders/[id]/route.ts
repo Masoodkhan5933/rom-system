@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { adjustOrderItem, getOrderById, updateOrderStatus } from '@/services/order-service';
+import { adjustOrderItem, getOrderById, markOrderPaid, updateOrderStatus } from '@/services/order-service';
 import { getRequestAuth } from '@/lib/api/auth';
 import { orderItemAdjustmentSchema, orderStatusSchema } from '@/schemas';
 import { MANAGER_PLUS, STAFF_ROLES } from '@/lib/rbac/permissions';
@@ -30,6 +30,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
     }
     const { id } = await ctx.params;
     const body = await request.json();
+    if (body?.paymentStatus === 'paid') {
+      const order = await markOrderPaid(id, {
+        id: user.id,
+        role: user.role,
+        restaurantId: user.restaurantId,
+      });
+      return NextResponse.json({ order });
+    }
     if (body?.action === 'adjust-item') {
       if (!MANAGER_PLUS.includes(user.role)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

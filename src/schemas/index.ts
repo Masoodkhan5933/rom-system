@@ -146,16 +146,26 @@ export const ingredientSchema = z.object({
   supplier: z.string().optional(),
 });
 
-export const couponSchema = z.object({
-  code: z.string().min(3).max(20),
-  description: z.string().min(5),
-  discountType: z.enum(['percentage', 'fixed']),
-  discountValue: z.number().min(1),
-  minOrderAmount: z.number().min(0),
-  maxUses: z.number().int().min(1),
-  isActive: z.boolean(),
-  expiresAt: z.string().optional(),
-});
+export const couponSchema = z
+  .object({
+    code: z.string().min(3).max(20),
+    description: z.string().min(5),
+    discountType: z.enum(['percentage', 'fixed']),
+    discountValue: z.number().min(1),
+    minOrderAmount: z.number().min(0),
+    maxUses: z.number().int().min(1),
+    isActive: z.boolean(),
+    expiresAt: z.string().min(1, 'Expiry date is required'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.discountType === 'percentage' && data.discountValue > 100) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Percentage discount cannot exceed 100',
+        path: ['discountValue'],
+      });
+    }
+  });
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;

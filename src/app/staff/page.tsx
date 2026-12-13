@@ -60,7 +60,7 @@ export default function StaffDashboard() {
     <DashboardLayout role="waiter">
       <PageHeader
         title="Active Orders"
-        description="Accept dine-in and takeaway orders, then mark ready meals as completed. The kitchen handles preparing and ready."
+        description="Accept dine-in and takeaway orders, then mark ready meals as delivered. Cash is confirmed by the cashier at the counter."
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -88,6 +88,12 @@ export default function StaffDashboard() {
                 <span>Total</span>
                 <span>{formatPrice(order.total)}</span>
               </div>
+              <p className="text-xs capitalize text-muted-foreground">
+                Payment: {order.paymentMethod} · {order.paymentStatus}
+                {order.paymentStatus === 'pending' && (order.paymentMethod === 'cash' || order.paymentMethod === 'cod')
+                  ? ' — cashier collects this'
+                  : ''}
+              </p>
               <PrintReceiptButton order={order} />
               <div className="flex flex-wrap gap-2 pt-2">
                 {waiterActions(order).map((status) => (

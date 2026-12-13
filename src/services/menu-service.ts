@@ -12,6 +12,19 @@ async function db(admin = false) {
   return admin ? createAdminClient() : await createClient();
 }
 
+async function attachRestaurantNames(items: MenuItem[]): Promise<MenuItem[]> {
+  const ids = [...new Set(items.map((item) => item.restaurantId).filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return items;
+  const supabase = await db(true);
+  const { data, error } = await supabase.from('restaurants').select('id, name').in('id', ids);
+  if (error || !data) return items;
+  const names = new Map(data.map((restaurant) => [restaurant.id, restaurant.name as string]));
+  return items.map((item) => ({
+    ...item,
+    restaurantName: item.restaurantId ? names.get(item.restaurantId) : undefined,
+  }));
+}
+
 async function attachRecipes(
   items: MenuItem[],
   opts?: { forCustomers?: boolean },
@@ -73,6 +86,7 @@ export async function getMenuItems(filters?: {
   }
 
   let items = await attachRecipes((data ?? []).map(mapMenuItem), { forCustomers });
+  items = await attachRestaurantNames(items);
 
   if (forCustomers) {
     items = items.filter((i) => i.inStock !== false);
@@ -84,6 +98,7 @@ export async function getMenuItems(filters?: {
       (i) =>
         i.name.toLowerCase().includes(q) ||
         i.description.toLowerCase().includes(q) ||
+        (i.restaurantName?.toLowerCase().includes(q) ?? false) ||
         i.tags.some((t) => t.toLowerCase().includes(q)),
     );
   }

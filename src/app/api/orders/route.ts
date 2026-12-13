@@ -17,7 +17,12 @@ export async function GET(request: Request) {
 
     const orders = await getOrders({
       userId: isStaff ? undefined : user.id,
-      restaurantId: isStaff && user.role !== 'superadmin' ? user.restaurantId : undefined,
+      restaurantId:
+        isStaff && user.role !== 'superadmin'
+          ? user.restaurantId
+          : user.role === 'superadmin'
+            ? searchParams.get('restaurantId') ?? undefined
+            : undefined,
       status: statuses,
       limit: searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined,
     });

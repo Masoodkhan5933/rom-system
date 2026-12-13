@@ -27,6 +27,7 @@ import {
   canManageTarget,
   canManageUsers,
   roleLabels,
+  visibleRolesFor,
 } from '@/lib/rbac/permissions';
 import { toast } from 'sonner';
 import type { ProfileUser, Restaurant, UserRole } from '@/types';
@@ -45,6 +46,11 @@ export default function AdminUsersPage() {
     [actor?.role],
   );
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all');
+  const visibleRoles = useMemo(
+    () => (actor?.role ? visibleRolesFor(actor.role) : []),
+    [actor?.role],
+  );
   const [form, setForm] = useState({
     email: '',
     password: 'Demo1234!',
@@ -145,14 +151,14 @@ export default function AdminUsersPage() {
         title="User Management"
         description={
           actor.role === 'superadmin'
-            ? 'Manage admins, managers, and staff. Superadmins are never listed for others.'
+            ? 'See every account and filter by role. Other superadmins cannot be changed.'
             : 'Manage managers and staff. Admins and Superadmins are hidden and protected.'
         }
       >
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button className="bg-gradient-to-r from-violet-600 to-indigo-600">
-              <Plus className="mr-2 h-4 w-4" /> Add Staff User
+              <Plus className="mr-2 h-4 w-4" /> Add user
             </Button>
           </DialogTrigger>
           <DialogContent>
@@ -242,6 +248,24 @@ export default function AdminUsersPage() {
           </DialogContent>
         </Dialog>
       </PageHeader>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Label htmlFor="role-filter" className="text-sm">
+          Role
+        </Label>
+        <Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as UserRole | 'all')}>
+          <SelectTrigger id="role-filter" className="w-52">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All roles</SelectItem>
+            {visibleRoles.map((role) => (
+              <SelectItem key={role} value={role}>
+                {roleLabels[role]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <div className="overflow-x-auto rounded-2xl border border-white/10 bg-card/60 backdrop-blur-sm">
         <table className="w-full text-sm">
           <thead>
@@ -254,7 +278,9 @@ export default function AdminUsersPage() {
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => {
+            {users
+              .filter((user) => roleFilter === 'all' || user.role === roleFilter)
+              .map((user) => {
               const manageable = canManageTarget(actor.role, user.role);
               const isSelf = user.id === actor.id;
               return (
@@ -300,6 +326,13 @@ export default function AdminUsersPage() {
                 </tr>
               );
             })}
+            {users.filter((user) => roleFilter === 'all' || user.role === roleFilter).length === 0 && (
+              <tr>
+                <td colSpan={actor.role === 'superadmin' ? 5 : 4} className="p-8 text-center text-muted-foreground">
+                  No users for this role.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

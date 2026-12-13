@@ -26,7 +26,6 @@ export function MenuBrowser({ initialRestaurantId = '' }: { initialRestaurantId?
   useEffect(() => {
     const params = new URLSearchParams();
     if (restaurantId) params.set('restaurantId', restaurantId);
-    if (selectedCategory) params.set('categoryId', selectedCategory);
     if (search) params.set('search', search);
 
     setLoading(true);
@@ -37,11 +36,40 @@ export function MenuBrowser({ initialRestaurantId = '' }: { initialRestaurantId?
         setItems(data.items ?? []);
       })
       .finally(() => setLoading(false));
-  }, [selectedCategory, search, restaurantId]);
+  }, [search, restaurantId]);
 
-  const sections = selectedCategory
-    ? categories.filter((cat) => cat.id === selectedCategory)
-    : categories;
+  const categoryById = new Map(categories.map((cat) => [cat.id, cat]));
+  const groups = new Map<
+    string,
+    { key: string; name: string; description?: string; sortOrder: number; items: MenuItem[] }
+  >();
+  for (const item of items) {
+    const category = categoryById.get(item.categoryId);
+    const name = category?.name?.trim() || 'Other';
+    const key = name.toLowerCase();
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        key,
+        name,
+        description: category?.description,
+        sortOrder: category?.sortOrder ?? 999,
+        items: [item],
+      });
+      continue;
+    }
+    existing.items.push(item);
+    existing.sortOrder = Math.min(existing.sortOrder, category?.sortOrder ?? 999);
+    if (existing.description && category?.description && existing.description !== category.description) {
+      existing.description = undefined;
+    }
+  }
+  const sections = [...groups.values()].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+  );
+  const visibleSections = selectedCategory
+    ? sections.filter((section) => section.key === selectedCategory)
+    : sections;
 
   return (
     <>
@@ -81,14 +109,14 @@ export function MenuBrowser({ initialRestaurantId = '' }: { initialRestaurantId?
         >
           All
         </Badge>
-        {categories.map((cat) => (
+        {sections.map((section) => (
           <Badge
-            key={cat.id}
-            variant={selectedCategory === cat.id ? 'default' : 'outline'}
-            className={cn('cursor-pointer px-4 py-1.5', selectedCategory === cat.id && 'bg-violet-600')}
-            onClick={() => setSelectedCategory(cat.id)}
+            key={section.key}
+            variant={selectedCategory === section.key ? 'default' : 'outline'}
+            className={cn('cursor-pointer px-4 py-1.5', selectedCategory === section.key && 'bg-violet-600')}
+            onClick={() => setSelectedCategory(section.key)}
           >
-            {cat.name}
+            {section.name}
           </Badge>
         ))}
       </div>
@@ -99,37 +127,21 @@ export function MenuBrowser({ initialRestaurantId = '' }: { initialRestaurantId?
         <p className="py-20 text-center text-muted-foreground">No dishes found. Try another search or restaurant.</p>
       ) : (
         <div className="space-y-12">
-          {sections.map((cat) => {
-            const sectionItems = items.filter((item) => item.categoryId === cat.id);
-            if (!sectionItems.length) return null;
-            return (
-              <section key={cat.id}>
-                <div className="mb-4">
-                  <h2 className="text-2xl font-bold">{cat.name}</h2>
-                  {cat.description && (
-                    <p className="text-sm text-muted-foreground">{cat.description}</p>
-                  )}
-                </div>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-5">
-                  {sectionItems.map((item, i) => (
-                    <MenuItemCard key={item.id} item={item} index={i} />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-          {items.some((item) => !categories.some((cat) => cat.id === item.categoryId)) && (
-            <section>
-              <h2 className="mb-4 text-2xl font-bold">Other</h2>
+          {visibleSections.map((section) => (
+            <section key={section.key}>
+              <div className="mb-4">
+                <h2 className="text-2xl font-bold">{section.name}</h2>
+                {section.description && (
+                  <p className="text-sm text-muted-foreground">{section.description}</p>
+                )}
+              </div>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-5">
-                {items
-                  .filter((item) => !categories.some((cat) => cat.id === item.categoryId))
-                  .map((item, i) => (
-                    <MenuItemCard key={item.id} item={item} index={i} />
-                  ))}
+                {section.items.map((item, i) => (
+                  <MenuItemCard key={item.id} item={item} index={i} />
+                ))}
               </div>
             </section>
-          )}
+          ))}
         </div>
       )}
     </>

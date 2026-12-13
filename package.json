@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed:users": "node --env-file=.env.local scripts/seed-demo-users.mjs"
+    "seed:users": "node --env-file=.env.local scripts/seed-demo-users.mjs",
+    "seed:restaurants": "node --env-file=.env.local scripts/seed-restaurants.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

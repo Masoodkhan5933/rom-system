@@ -24,10 +24,14 @@ export default function AdminDashboard() {
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [staff, setStaff] = useState<{ id: string; name: string; role: string; ordersHandled: number; ordersCompleted: number; revenue: number }[]>([]);
 
+  const isSuperadmin = user?.role === 'superadmin';
+
   useEffect(() => {
     fetch('/api/analytics').then((r) => r.json()).then((d) => setAnalytics(d.analytics));
-    fetch('/api/staff').then((r) => r.json()).then((d) => setStaff(d.staff ?? []));
-  }, []);
+    if (user && user.role !== 'superadmin') {
+      fetch('/api/staff').then((r) => r.json()).then((d) => setStaff(d.staff ?? []));
+    }
+  }, [user]);
 
   const dashboardTitle =
     user?.role === 'manager'
@@ -48,17 +52,19 @@ export default function AdminDashboard() {
   return (
     <DashboardLayout role="admin">
       <PageHeader title={dashboardTitle} description="Business overview and analytics" />
-      <StockAlertsBanner />
+      {!isSuperadmin && <StockAlertsBanner />}
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+      <div className={`grid gap-6 sm:grid-cols-2 ${isSuperadmin ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
         <StatCard title="Revenue" value={formatPrice(analytics.revenue)} change="+12.5% vs last week" changeType="positive" icon={DollarSign} />
         <StatCard title="Orders" value={String(analytics.orders)} change="+8.3%" changeType="positive" icon={ShoppingCart} />
         <StatCard title="Customers" value={String(analytics.customers)} icon={Users} />
-        <StatCard title="Inventory Alerts" value={String(analytics.inventoryAlerts)} changeType={analytics.inventoryAlerts > 0 ? 'negative' : 'neutral'} change={analytics.inventoryAlerts > 0 ? 'Needs attention' : 'All good'} icon={AlertTriangle} />
+        {!isSuperadmin && (
+          <StatCard title="Inventory Alerts" value={String(analytics.inventoryAlerts)} changeType={analytics.inventoryAlerts > 0 ? 'negative' : 'neutral'} change={analytics.inventoryAlerts > 0 ? 'Needs attention' : 'All good'} icon={AlertTriangle} />
+        )}
         <StatCard title="Avg Order Value" value={formatPrice(analytics.averageOrderValue)} icon={TrendingUp} />
       </div>
 
-      <Card className="mt-8 border-white/10 bg-card/60 backdrop-blur-sm">
+      {!isSuperadmin && <Card className="mt-8 border-white/10 bg-card/60 backdrop-blur-sm">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Staff performance</CardTitle>
           <Link href="/admin/staff">
@@ -83,7 +89,7 @@ export default function AdminDashboard() {
             ))
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <Card className="border-white/10 bg-card/60 backdrop-blur-sm">

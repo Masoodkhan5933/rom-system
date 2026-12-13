@@ -19,11 +19,11 @@ export const STAFF_ROLES: UserRole[] = [
   'cashier',
 ];
 
-export const MANAGER_PLUS: UserRole[] = ['superadmin', 'admin', 'manager'];
-export const ADMIN_PLUS: UserRole[] = ['superadmin', 'admin'];
+export const MANAGER_PLUS: UserRole[] = ['admin', 'manager'];
+export const ADMIN_PLUS: UserRole[] = ['admin'];
 
 /** Who may confirm cash and cash-on-delivery at the counter */
-export const CASHIER_ROLES: UserRole[] = ['cashier', 'manager', 'admin', 'superadmin'];
+export const CASHIER_ROLES: UserRole[] = ['cashier', 'manager', 'admin'];
 
 export const roleHome: Record<UserRole, string> = {
   superadmin: '/admin',
@@ -48,9 +48,9 @@ export const roleLabels: Record<UserRole, string> = {
 /** Portal route prefixes → allowed roles */
 export const portalRoles: Record<string, UserRole[]> = {
   '/dashboard': ['customer'],
-  '/staff': ['waiter', 'manager', 'admin', 'superadmin'],
-  '/kitchen': ['kitchen', 'manager', 'admin', 'superadmin'],
-  '/cashier': ['cashier', 'manager', 'admin', 'superadmin'],
+  '/staff': ['waiter', 'manager', 'admin'],
+  '/kitchen': ['kitchen', 'manager', 'admin'],
+  '/cashier': ['cashier', 'manager', 'admin'],
   '/admin': ['manager', 'admin', 'superadmin'],
 };
 
@@ -61,7 +61,7 @@ export function canManageUsers(actor: UserRole | null | undefined): boolean {
 
 /**
  * Roles the actor is allowed to SEE in the users list.
- * - superadmin: everyone
+ * - superadmin: every role
  * - admin: never sees superadmin or other admins (only staff + customers)
  * - others: none
  */
@@ -84,10 +84,7 @@ export function assignableRolesFor(actor: UserRole): UserRole[] {
 
 /** Whether actor may change/delete a user who currently has targetRole */
 export function canManageTarget(actor: UserRole, targetRole: UserRole): boolean {
-  if (actor === 'superadmin') {
-    // Superadmin manages everyone except other superadmins (protect the top role)
-    return targetRole !== 'superadmin';
-  }
+  if (actor === 'superadmin') return targetRole !== 'superadmin';
   if (actor === 'admin') {
     return !['superadmin', 'admin'].includes(targetRole);
   }
@@ -124,22 +121,7 @@ export type Permission =
   | 'payments:collect';
 
 const rolePermissions: Record<UserRole, Permission[]> = {
-  superadmin: [
-    'menu:manage',
-    'inventory:manage',
-    'inventory:read',
-    'orders:manage',
-    'orders:kitchen',
-    'users:manage',
-    'coupons:manage',
-    'settings:manage',
-    'landing:manage',
-    'reports:read',
-    'tables:manage',
-    'analytics:read',
-    'staff:read',
-    'payments:collect',
-  ],
+  superadmin: ['users:manage', 'reports:read', 'analytics:read'],
   admin: [
     'menu:manage',
     'inventory:manage',

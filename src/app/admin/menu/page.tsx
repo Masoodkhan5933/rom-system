@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { formatPrice, paisaToRupees, rupeesToPaisa } from '@/lib/config';
 import { ImageUploadField } from '@/components/shared/ImageUploadField';
-import type { Ingredient, MenuCategory, MenuItem } from '@/types';
+import type { Ingredient, MenuCategory, MenuItem, Restaurant } from '@/types';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
@@ -55,9 +55,14 @@ export default function AdminMenuPage() {
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [restaurantFilter, setRestaurantFilter] = useState('');
+  const viewOnly = user?.role === 'superadmin';
 
   const load = () => {
-    fetch('/api/menu?all=true')
+    const params = new URLSearchParams({ all: 'true' });
+    if (viewOnly && restaurantFilter) params.set('restaurantId', restaurantFilter);
+    fetch(`/api/menu?${params}`)
       .then((r) => r.json())
       .then((d) => {
         setItems(d.items ?? []);
@@ -66,14 +71,23 @@ export default function AdminMenuPage() {
           setForm((f) => ({ ...f, categoryId: d.categories[0].id }));
         }
       });
-    fetch('/api/inventory')
-      .then((r) => r.json())
-      .then((d) => setIngredients(d.ingredients ?? []));
+    if (!viewOnly) {
+      fetch('/api/inventory')
+        .then((r) => r.json())
+        .then((d) => setIngredients(d.ingredients ?? []));
+    }
   };
 
   useEffect(() => {
+    if (!viewOnly) return;
+    fetch('/api/restaurants')
+      .then((r) => r.json())
+      .then((d) => setRestaurants(d.restaurants ?? []));
+  }, [viewOnly]);
+
+  useEffect(() => {
     load();
-  }, []);
+  }, [restaurantFilter, viewOnly]);
 
   const openCreate = () => {
     setEditing(null);
@@ -223,9 +237,11 @@ export default function AdminMenuPage() {
       <PageHeader
         title="Menu"
         description={
-          manageMenu
-            ? 'Link inventory recipes so stock deducts when orders are confirmed'
-            : 'View the menu. Only an administrator can add, edit, or delete dishes.'
+          viewOnly
+            ? 'Look through every restaurant. Filter the list, then leave changes to that restaurant’s admin.'
+            : manageMenu
+              ? 'Link inventory recipes so stock deducts when orders are confirmed'
+              : 'View the menu. Only an administrator can add, edit, or delete dishes.'
         }
       >
         {manageMenu && <Dialog open={open} onOpenChange={setOpen}>
@@ -413,7 +429,28 @@ export default function AdminMenuPage() {
         </Dialog>}
       </PageHeader>
 
-      <StockAlertsBanner />
+      {manageMenu && <StockAlertsBanner />}
+
+      {viewOnly && (
+        <div className="mb-6">
+          <label className="mb-1 block text-sm font-medium" htmlFor="menu-restaurant">
+            Restaurant
+          </label>
+          <select
+            id="menu-restaurant"
+            className="h-10 w-full max-w-xs rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            value={restaurantFilter}
+            onChange={(e) => setRestaurantFilter(e.target.value)}
+          >
+            <option value="">All restaurants</option>
+            {restaurants.map((restaurant) => (
+              <option key={restaurant.id} value={restaurant.id}>
+                {restaurant.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
@@ -428,6 +465,9 @@ export default function AdminMenuPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold">{item.name}</p>
+                  {viewOnly && item.restaurantName && (
+                    <p className="text-xs font-medium text-violet-600">{item.restaurantName}</p>
+                  )}
                   <p className="text-sm font-medium text-violet-600">
                     {formatPrice(item.basePrice)}
                   </p>

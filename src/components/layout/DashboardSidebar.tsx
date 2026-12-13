@@ -77,15 +77,9 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/admin/restaurants', label: 'Restaurants', icon: Store },
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
-    { href: '/admin/staff', label: 'Staff', icon: ConciergeBell },
-    { href: '/admin/users', label: 'Users', icon: Users },
+    { href: '/admin/users', label: 'User management', icon: Users },
     { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
-    { href: '/admin/inventory', label: 'Inventory', icon: Package },
-    { href: '/admin/coupons', label: 'Coupons', icon: Ticket },
-    { href: '/admin/payments', label: 'Payments', icon: CreditCard },
-    { href: '/cashier', label: 'Counter', icon: Banknote },
     { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
-    { href: '/admin/settings', label: 'Settings', icon: Settings },
   ],
 };
 

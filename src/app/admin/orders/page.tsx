@@ -7,18 +7,57 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import { formatPrice } from '@/lib/config';
-import type { Order } from '@/types';
+import type { Order, Restaurant } from '@/types';
+import { useAuth } from '@/contexts/auth-context';
 
 export default function AdminOrdersPage() {
+  const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [restaurantFilter, setRestaurantFilter] = useState('');
+  const viewOnly = user?.role === 'superadmin';
 
   useEffect(() => {
-    fetch('/api/orders').then((r) => r.json()).then((d) => setOrders(d.orders ?? []));
-  }, []);
+    if (!viewOnly) return;
+    fetch('/api/restaurants')
+      .then((r) => r.json())
+      .then((d) => setRestaurants(d.restaurants ?? []));
+  }, [viewOnly]);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (viewOnly && restaurantFilter) params.set('restaurantId', restaurantFilter);
+    fetch(`/api/orders?${params}`)
+      .then((r) => r.json())
+      .then((d) => setOrders(d.orders ?? []));
+  }, [viewOnly, restaurantFilter]);
 
   return (
     <DashboardLayout role="admin">
-      <PageHeader title="All Orders" description="Complete order management" />
+      <PageHeader
+        title="All Orders"
+        description={viewOnly ? 'Orders from every restaurant. Filter to look at one.' : 'Complete order management'}
+      />
+      {viewOnly && (
+        <div className="mb-6">
+          <label className="mb-1 block text-sm font-medium" htmlFor="orders-restaurant">
+            Restaurant
+          </label>
+          <select
+            id="orders-restaurant"
+            className="h-10 w-full max-w-xs rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            value={restaurantFilter}
+            onChange={(e) => setRestaurantFilter(e.target.value)}
+          >
+            <option value="">All restaurants</option>
+            {restaurants.map((restaurant) => (
+              <option key={restaurant.id} value={restaurant.id}>
+                {restaurant.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-2xl border border-white/10 bg-card/60 backdrop-blur-sm">
         <table className="w-full text-sm">
           <thead>

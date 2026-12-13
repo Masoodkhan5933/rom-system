@@ -25,7 +25,7 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function PATCH(request: Request, ctx: Ctx) {
   try {
     const { user } = await getRequestAuth(request);
-    if (!user || !STAFF_ROLES.includes(user.role)) {
+    if (!user || !STAFF_ROLES.includes(user.role) || user.role === 'superadmin') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const { id } = await ctx.params;

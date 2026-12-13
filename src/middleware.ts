@@ -82,6 +82,20 @@ export async function middleware(request: NextRequest) {
     return supabaseResponse;
   }
 
+  const superadminHidden = [
+    '/admin/staff',
+    '/admin/inventory',
+    '/admin/coupons',
+    '/admin/payments',
+    '/admin/settings',
+  ];
+  if (
+    role === 'superadmin' &&
+    superadminHidden.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  ) {
+    return NextResponse.redirect(new URL('/admin', request.url));
+  }
+
   const roles = requiredRoles(pathname);
   if (roles) {
     if (!user || !role) {

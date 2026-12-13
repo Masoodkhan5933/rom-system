@@ -15,8 +15,11 @@ import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import { OrderTimeline } from '@/features/orders/OrderTimeline';
 import { formatPrice } from '@/lib/config';
 import type { Order, OrderItemAdjustment } from '@/types';
+import { useAuth } from '@/contexts/auth-context';
 export default function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { user } = useAuth();
+  const canAdjust = user != null && user.role !== 'superadmin';
   const [order, setOrder] = useState<Order | null>(null);
   const [missing, setMissing] = useState(false);
   const [note, setNote] = useState('');
@@ -120,6 +123,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
             <CardTitle>Items</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {canAdjust && (
             <div>
               <label className="text-sm font-medium">Reason for return or free item</label>
               <Input
@@ -129,6 +133,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
+            )}
             {order.items.map((item) => (
               <div key={item.id} className="rounded-xl border border-border/60 p-3">
                 <div className="flex items-start justify-between gap-3">
@@ -154,7 +159,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
                     <p className="font-medium">{formatPrice(item.subtotal)}</p>
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                {canAdjust && <div className="mt-3 flex flex-wrap gap-2">
                   {item.adjustment !== 'returned' && (
                     <Button size="sm" variant="outline" disabled={busyId === item.id} onClick={() => adjust(item.id, 'returned')}>
                       Return item
@@ -170,7 +175,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
                       Charge again
                     </Button>
                   )}
-                </div>
+                </div>}
               </div>
             ))}
             <Separator />

@@ -25,7 +25,9 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function PATCH(request: Request, ctx: Ctx) {
   try {
     const { user } = await getRequestAuth(request);
-    if (!user || !STAFF_ROLES.includes(user.role)) return apiError('Forbidden', 403);
+    if (!user || !STAFF_ROLES.includes(user.role) || user.role === 'superadmin') {
+      return apiError('Forbidden', 403);
+    }
     const { id } = await ctx.params;
     const body = await request.json();
     if (body?.paymentStatus === 'paid') {

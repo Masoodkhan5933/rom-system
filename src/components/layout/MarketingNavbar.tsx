@@ -35,7 +35,8 @@ export default function MarketingNavbar() {
     setReady(true);
   }, []);
 
-  const count = ready ? itemCount : 0;
+  const count = ready && user ? itemCount : 0;
+  const showCart = Boolean(user);
 
   return (
     <nav className="sticky top-0 z-50 border-b border-white/10 bg-background/80 backdrop-blur-xl">
@@ -65,13 +66,14 @@ export default function MarketingNavbar() {
         </div>
 
         <div className="flex items-center gap-2">
-          {count > 0 && pathname !== '/checkout' && (
+          {showCart && count > 0 && pathname !== '/checkout' && (
             <Link href="/checkout" className="hidden sm:block">
               <Button size="sm" className="bg-gradient-to-r from-violet-600 to-indigo-600">
                 Checkout
               </Button>
             </Link>
           )}
+          {showCart && (
           <Link href="/cart">
             <Button variant="ghost" size="icon" className="relative">
               <ShoppingBag className="h-5 w-5" />
@@ -82,6 +84,7 @@ export default function MarketingNavbar() {
               )}
             </Button>
           </Link>
+          )}
 
           {user ? (
             <div className="hidden items-center gap-2 sm:flex">
@@ -125,9 +128,14 @@ export default function MarketingNavbar() {
           animate={{ opacity: 1, y: 0 }}
           className="border-t border-border/50 bg-background/95 px-4 py-4 backdrop-blur-xl md:hidden"
         >
-          {count > 0 && pathname !== '/checkout' && (
+          {showCart && count > 0 && pathname !== '/checkout' && (
             <Link href="/checkout" onClick={() => setMobileOpen(false)} className="mb-2 block">
               <Button className="w-full bg-gradient-to-r from-violet-600 to-indigo-600">Checkout</Button>
+            </Link>
+          )}
+          {showCart && (
+            <Link href="/cart" onClick={() => setMobileOpen(false)} className="mb-2 block rounded-lg px-4 py-3 text-sm font-medium hover:bg-muted">
+              Cart{count > 0 ? ` (${count})` : ''}
             </Link>
           )}
           {navLinks.map((link) => (

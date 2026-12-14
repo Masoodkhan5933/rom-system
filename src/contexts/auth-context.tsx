@@ -5,6 +5,7 @@ import { createClient, hasSupabaseConfig } from '@/lib/supabase/client';
 import { useAuthStore } from '@/stores/auth-store';
 import type { SessionUser, UserRole } from '@/types';
 import { roleHome } from '@/lib/rbac/permissions';
+import { useCartStore } from '@/stores/cart-store';
 
 interface AuthContextValue {
   user: SessionUser | null;
@@ -89,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
     clearUser();
+    useCartStore.getState().clearCart();
     if (typeof window !== 'undefined') {
       window.location.href = '/login';
     }

@@ -43,6 +43,39 @@ export function formatPkPhoneInput(raw: string): string {
   return `+92 ${digits.slice(0, head)} ${digits.slice(head)}`;
 }
 
+/** Mobile only: 03xx… is shown as +92 3XX XXXXXXX. The +92 3 prefix stays put. */
+export const PK_MOBILE_PREFIX = '+92 3';
+
+export function formatPkMobileInput(raw: string): string {
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('92')) digits = digits.slice(2);
+  while (digits.startsWith('0')) digits = digits.slice(1);
+  if (!digits.startsWith('3')) {
+    const mobileAt = digits.indexOf('3');
+    digits = mobileAt === -1 ? '3' : digits.slice(mobileAt);
+  }
+  digits = digits.slice(0, 10);
+  if (digits.length <= 3) return `+92 ${digits}`;
+  return `+92 ${digits.slice(0, 3)} ${digits.slice(3)}`;
+}
+
+export function parsePkMobile(
+  value: string,
+  required: boolean,
+): { ok: true; value?: string } | { ok: false; message: string } {
+  const trimmed = value.trim();
+  const incomplete = !trimmed || trimmed === '+92' || trimmed === '+92 3' || trimmed === '+923';
+  if (incomplete) {
+    if (required) return { ok: false, message: 'Enter a mobile number like +92 3XX XXXXXXX' };
+    return { ok: true, value: undefined };
+  }
+  const normalized = normalizePkPhone(trimmed);
+  if (!normalized || !/^\+923\d{9}$/.test(normalized)) {
+    return { ok: false, message: 'Use the format +92 3XX XXXXXXX' };
+  }
+  return { ok: true, value: formatPkPhone(normalized) };
+}
+
 export function parsePkPhone(
   value: string,
   required: boolean,

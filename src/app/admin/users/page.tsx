@@ -34,7 +34,7 @@ import type { ProfileUser, Restaurant, UserRole } from '@/types';
 import { Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import { PhoneField } from '@/components/shared/PhoneField';
-import { parsePkPhone } from '@/lib/phone';
+import { parsePkMobile } from '@/lib/phone';
 
 export default function AdminUsersPage() {
   const router = useRouter();
@@ -57,7 +57,7 @@ export default function AdminUsersPage() {
     firstName: '',
     lastName: '',
     role: 'waiter' as UserRole,
-    phone: '',
+    phone: '+92 3',
     restaurantId: '',
   });
 
@@ -105,15 +105,12 @@ export default function AdminUsersPage() {
   };
 
   const createUser = async () => {
-    let phone: string | undefined;
-    if (form.phone.trim() && form.phone.trim() !== '+92') {
-      const parsed = parsePkPhone(form.phone, true);
-      if (!parsed.ok || !parsed.value) {
-        toast.error(parsed.ok ? 'Enter a valid phone number' : parsed.message);
-        return;
-      }
-      phone = parsed.value;
+    const parsed = parsePkMobile(form.phone, false);
+    if (!parsed.ok) {
+      toast.error(parsed.message);
+      return;
     }
+    const phone = parsed.value;
     const res = await fetch('/api/v1/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -126,6 +123,7 @@ export default function AdminUsersPage() {
     }
     toast.success('User created');
     setOpen(false);
+    setForm((current) => ({ ...current, phone: '+92 3' }));
     load();
   };
 
@@ -191,7 +189,11 @@ export default function AdminUsersPage() {
               </div>
               <div>
                 <Label>Phone (optional)</Label>
-                <PhoneField value={form.phone} onChange={(phone) => setForm({ ...form, phone })} />
+                <PhoneField
+                  mobile
+                  value={form.phone}
+                  onChange={(phone) => setForm({ ...form, phone })}
+                />
               </div>
               <div>
                 <Label>Password</Label>

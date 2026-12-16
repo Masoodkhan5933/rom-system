@@ -29,7 +29,8 @@ export default function StaffDashboard() {
         setOrders(
           (data.orders ?? []).filter(
             (order: Order) =>
-              (order.status === 'pending' && order.type !== 'delivery') || order.status === 'ready',
+              (order.status === 'pending' && order.type !== 'delivery') ||
+              (order.status === 'ready' && order.type !== 'delivery'),
           ),
         ),
       );
@@ -60,7 +61,7 @@ export default function StaffDashboard() {
     <DashboardLayout role="waiter">
       <PageHeader
         title="Active Orders"
-        description="Accept dine-in and takeaway orders, then mark a ready order as served. Served means the food reached the customer. The cashier still takes the card or cash."
+        description="Accept dine-in and takeaway orders, then mark a ready order as served. Delivery orders are accepted at the counter before the kitchen sees them. The cashier still takes the payment."
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

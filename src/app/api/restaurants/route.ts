@@ -36,12 +36,17 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const { user } = await getRequestAuth(request);
-    if (user?.role !== 'superadmin') {
-      return NextResponse.json({ error: 'Only a superadmin can update restaurants' }, { status: 403 });
-    }
     const body = await request.json();
     if (!body.id) return NextResponse.json({ error: 'id required' }, { status: 400 });
-    const restaurant = await updateRestaurant(body.id, body);
+    const ownRestaurant = user?.role === 'admin' && user.restaurantId && user.restaurantId === body.id;
+    if (user?.role !== 'superadmin' && !ownRestaurant) {
+      return NextResponse.json({ error: 'You cannot update this restaurant' }, { status: 403 });
+    }
+    const patch = ownRestaurant ? { name: body.name } : body;
+    if (ownRestaurant && (!patch.name || String(patch.name).trim().length < 2)) {
+      return NextResponse.json({ error: 'Restaurant name is required' }, { status: 400 });
+    }
+    const restaurant = await updateRestaurant(body.id, patch);
     return NextResponse.json({ restaurant });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Failed' }, { status: 500 });

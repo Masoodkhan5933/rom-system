@@ -273,7 +273,7 @@ export async function createOrder(
     customer_email: customerEmail,
     customer_phone: customerPhone,
     type: input.type,
-    status: input.type === 'delivery' ? 'confirmed' : 'pending',
+    status: 'pending',
     subtotal,
     tax,
     delivery_fee: deliveryFee,
@@ -317,16 +317,6 @@ export async function createOrder(
     note: 'Order placed',
     created_by: userId ?? null,
   });
-  if (input.type === 'delivery') {
-    await supabase.from('order_status_events').insert({
-      order_id: orderRow.id,
-      status: 'confirmed',
-      note: 'Delivery sent straight to the kitchen',
-      created_by: userId ?? null,
-    });
-    await deductInventoryForOrder(orderRow.id);
-  }
-
   if (coupon) {
     await supabase
       .from('coupons')
@@ -432,15 +422,19 @@ export async function updateOrderStatus(
       throw new Error('Kitchen moves an order from New to Preparing, then to Ready');
     }
   } else if (actorRole === 'waiter') {
-    if (current.type === 'delivery' && current.status === 'pending') {
-      throw new Error('Delivery orders go straight to the kitchen');
+    if (current.type === 'delivery') {
+      throw new Error('Delivery orders are accepted at the counter, then the kitchen prepares them');
     }
     const allowed = waiterMoves[current.status] ?? [];
     if (!allowed.includes(status)) {
       throw new Error('You can accept a new dine-in or takeaway order, or mark a ready order as served');
     }
   } else if (actorRole === 'cashier') {
-    throw new Error('Cashiers take the payment. The waiter marks the order served.');
+    const deliveryAccept = current.type === 'delivery' && current.status === 'pending' && (status === 'confirmed' || status === 'cancelled');
+    const deliverySent = current.type === 'delivery' && current.status === 'ready' && status === 'completed';
+    if (!deliveryAccept && !deliverySent) {
+      throw new Error('The counter accepts delivery orders and takes payment. The waiter handles dine-in and takeaway.');
+    }
   }
 
   if (status === 'preparing' && current.status !== 'preparing') {

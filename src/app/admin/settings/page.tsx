@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/auth-context';
 import { ADMIN_PLUS, can } from '@/lib/rbac/permissions';
-import type { RestaurantSettings } from '@/types';
+import type { Restaurant, RestaurantSettings } from '@/types';
 import { toast } from 'sonner';
 import { PhoneField } from '@/components/shared/PhoneField';
 
@@ -22,10 +22,19 @@ export default function AdminSettingsPage() {
   const canConfigureKitchen = ADMIN_PLUS.includes(user?.role ?? 'customer');
 
   useEffect(() => {
-    fetch('/api/settings?resource=settings')
-      .then((r) => r.json())
-      .then((d) => setSettings(d.settings));
-  }, []);
+    Promise.all([
+      fetch('/api/settings?resource=settings').then((r) => r.json()),
+      fetch('/api/restaurants').then((r) => r.json()),
+    ]).then(([settingsData, restaurantsData]) => {
+      const next = settingsData.settings as RestaurantSettings | null;
+      if (!next) return;
+      const mine = ((restaurantsData.restaurants ?? []) as Restaurant[]).find(
+        (restaurant) => restaurant.id === user?.restaurantId,
+      );
+      if (mine?.name) next.name = mine.name;
+      setSettings(next);
+    });
+  }, [user?.restaurantId]);
 
   const save = async () => {
     if (!settings) return;
@@ -38,6 +47,15 @@ export default function AdminSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      if (user?.restaurantId && settings.name.trim()) {
+        const rename = await fetch('/api/restaurants', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: user.restaurantId, name: settings.name.trim() }),
+        });
+        const renamed = await rename.json();
+        if (!rename.ok) throw new Error(renamed.error ?? 'Could not update the restaurant name');
+      }
       setSettings(data.settings);
       toast.success('Settings saved');
     } catch (e) {
@@ -143,6 +161,18 @@ export default function AdminSettingsPage() {
             <CardTitle className="text-lg">Contact & operations</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="restaurant-name">Restaurant name</Label>
+              <Input
+                id="restaurant-name"
+                className="mt-1"
+                value={settings.name}
+                onChange={(e) => setSettings({ ...settings, name: e.target.value })}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Shown on the menu, receipts, and this restaurant’s public page. Save to apply it.
+              </p>
+            </div>
             {(
               [
                 ['email', 'Email'],
@@ -169,14 +199,6 @@ export default function AdminSettingsPage() {
                 )}
               </div>
             ))}
-            <div>
-              <Label>Restaurant name</Label>
-              <Input
-                className="mt-1"
-                value={settings.name}
-                onChange={(e) => setSettings({ ...settings, name: e.target.value })}
-              />
-            </div>
             <div>
               <Label>Tax Rate (e.g. 0.05)</Label>
               <Input

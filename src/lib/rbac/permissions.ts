@@ -121,7 +121,7 @@ export type Permission =
   | 'payments:collect';
 
 const rolePermissions: Record<UserRole, Permission[]> = {
-  superadmin: ['users:manage', 'reports:read', 'analytics:read'],
+  superadmin: ['users:manage', 'reports:read', 'analytics:read', 'settings:manage'],
   admin: [
     'menu:manage',
     'inventory:manage',

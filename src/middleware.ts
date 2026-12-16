@@ -87,7 +87,6 @@ export async function middleware(request: NextRequest) {
     '/admin/inventory',
     '/admin/coupons',
     '/admin/payments',
-    '/admin/settings',
   ];
   if (
     role === 'superadmin' &&

@@ -46,7 +46,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/kitchen', label: 'Kitchen Display', icon: Flame },
   ],
   cashier: [
-    { href: '/cashier', label: 'Payments', icon: Banknote },
+    { href: '/cashier', label: 'Counter', icon: Banknote },
   ],
   manager: [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
@@ -80,6 +80,7 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/admin/users', label: 'User management', icon: Users },
     { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
     { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
+    { href: '/admin/settings', label: 'Settings', icon: Settings },
   ],
 };
 

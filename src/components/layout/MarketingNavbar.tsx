@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/auth-context';
+import { useUnseenCounts } from '@/hooks/use-unseen-counts';
 import { useCartStore } from '@/stores/cart-store';
 import { siteConfig } from '@/lib/config';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,8 @@ export default function MarketingNavbar() {
   const [ready, setReady] = useState(false);
   const { user, logout } = useAuth();
   const itemCount = useCartStore((s) => s.itemCount());
+  const unseen = useUnseenCounts(user?.role === 'customer');
+  const orderUpdates = user?.role === 'customer' ? unseen.customer : 0;
 
   useEffect(() => {
     setReady(true);
@@ -89,9 +92,14 @@ export default function MarketingNavbar() {
           {user ? (
             <div className="hidden items-center gap-2 sm:flex">
               <Link href="/dashboard">
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" className="relative">
                   <User className="mr-1.5 h-4 w-4" />
                   Dashboard
+                  {orderUpdates > 0 && (
+                    <span className="ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">
+                      {orderUpdates > 99 ? '99+' : orderUpdates}
+                    </span>
+                  )}
                 </Button>
               </Link>
               <Button variant="ghost" size="icon" onClick={() => logout()}>
@@ -136,6 +144,20 @@ export default function MarketingNavbar() {
           {showCart && (
             <Link href="/cart" onClick={() => setMobileOpen(false)} className="mb-2 block rounded-lg px-4 py-3 text-sm font-medium hover:bg-muted">
               Cart{count > 0 ? ` (${count})` : ''}
+            </Link>
+          )}
+          {user?.role === 'customer' && (
+            <Link
+              href="/dashboard/orders"
+              onClick={() => setMobileOpen(false)}
+              className="mb-1 flex items-center justify-between rounded-lg px-4 py-3 text-sm font-medium hover:bg-muted"
+            >
+              <span>My Orders</span>
+              {orderUpdates > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">
+                  {orderUpdates > 99 ? '99+' : orderUpdates}
+                </span>
+              )}
             </Link>
           )}
           {navLinks.map((link) => (

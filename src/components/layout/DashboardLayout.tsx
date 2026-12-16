@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ShoppingBag } from 'lucide-react';
+import { ClipboardList, ShoppingBag } from 'lucide-react';
 import { DashboardSidebar } from '@/components/layout/DashboardSidebar';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/auth-context';
+import { useUnseenCounts } from '@/hooks/use-unseen-counts';
 import { useCartStore } from '@/stores/cart-store';
 import type { UserRole } from '@/types';
 
 function CustomerHeader() {
   const { user } = useAuth();
   const itemCount = useCartStore((s) => s.itemCount());
+  const unseen = useUnseenCounts();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -30,6 +32,16 @@ function CustomerHeader() {
           </Button>
         </Link>
       )}
+      <Link href="/dashboard/orders">
+        <Button variant="ghost" size="icon" className="relative" aria-label="Order updates">
+          <ClipboardList className="h-5 w-5" />
+          {unseen.customer > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+              {unseen.customer > 99 ? '99+' : unseen.customer}
+            </span>
+          )}
+        </Button>
+      </Link>
       <Link href="/cart">
         <Button variant="ghost" size="icon" className="relative" aria-label="Cart">
           <ShoppingBag className="h-5 w-5" />

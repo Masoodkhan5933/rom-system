@@ -50,95 +50,15 @@ export default function CashierPage() {
     }
   };
 
-  const acceptDelivery = async (orderId: string, status: 'confirmed' | 'cancelled' | 'completed') => {
-    const res = await fetch(`/api/orders/${orderId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      toast.success(status === 'confirmed' ? 'Delivery sent to the kitchen' : status === 'completed' ? 'Delivery marked sent' : 'Delivery cancelled');
-      load();
-    } else {
-      toast.error(data.error ?? 'Could not update the delivery');
-    }
-  };
-
-  const incomingDelivery = orders.filter((order) => order.type === 'delivery' && order.status === 'pending');
-  const readyDelivery = orders.filter((order) => order.type === 'delivery' && order.status === 'ready');
   const pending = orders.filter((order) => order.paymentStatus === 'pending' && order.status !== 'cancelled');
   const paid = orders.filter((order) => order.paymentStatus === 'paid');
 
   return (
     <DashboardLayout role="cashier">
       <PageHeader
-        title="Counter"
-        description="Accept delivery orders so they can go to the kitchen, then take card or cash for every order. Dine-in and takeaway are accepted by the waiter."
+        title="Payments"
+        description="Take card or cash for every order and print the receipt. Delivery acceptance is under Orders."
       />
-
-      <h2 className="mb-3 text-lg font-semibold">Delivery orders to accept ({incomingDelivery.length})</h2>
-      <div className="mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {incomingDelivery.map((order) => (
-          <Card key={order.id} className="border-white/10 bg-card/60 backdrop-blur-sm">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-lg">{order.orderNumber}</CardTitle>
-                <Badge>Delivery</Badge>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {order.customerName}
-                {order.deliveryAddress ? ` · ${order.deliveryAddress.line1}, ${order.deliveryAddress.city}` : ''}
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {order.items.map((item) => (
-                <div key={item.id} className="flex justify-between text-sm">
-                  <span>{item.quantity}x {item.name}</span>
-                  <span>{formatPrice(item.subtotal)}</span>
-                </div>
-              ))}
-              <OrderPriceBreakdown
-                subtotal={order.subtotal}
-                tax={order.tax}
-                deliveryFee={order.deliveryFee}
-                discount={order.discount}
-                total={order.total}
-                couponCode={order.couponCode}
-              />
-              <Button className="w-full bg-gradient-to-r from-violet-600 to-indigo-600" onClick={() => acceptDelivery(order.id, 'confirmed')}>
-                Accept and send to kitchen
-              </Button>
-              <Button variant="outline" className="w-full" onClick={() => acceptDelivery(order.id, 'cancelled')}>
-                Cancel order
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {incomingDelivery.length === 0 && (
-        <p className="mb-10 py-6 text-center text-muted-foreground">No delivery orders waiting to be accepted.</p>
-      )}
-
-      {readyDelivery.length > 0 && (
-        <>
-          <h2 className="mb-3 text-lg font-semibold">Delivery ready to send ({readyDelivery.length})</h2>
-          <div className="mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {readyDelivery.map((order) => (
-              <Card key={order.id} className="border-white/10 bg-card/60 backdrop-blur-sm">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">{order.orderNumber}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Button className="w-full" onClick={() => acceptDelivery(order.id, 'completed')}>
-                    Mark sent to customer
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </>
-      )}
 
       <h2 className="mb-3 text-lg font-semibold">Waiting for payment ({pending.length})</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -26,6 +26,8 @@ import { useAuth } from '@/contexts/auth-context';
 import { useUIStore } from '@/stores/ui-store';
 import { siteConfig } from '@/lib/config';
 import { Button } from '@/components/ui/button';
+import { useUnseenCounts } from '@/hooks/use-unseen-counts';
+import type { UnseenBucket } from '@/lib/unseen-orders';
 import type { UserRole } from '@/types';
 
 const navByRole: Record<string, { href: string; label: string; icon: typeof LayoutDashboard }[]> = {
@@ -46,7 +48,8 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
     { href: '/kitchen', label: 'Kitchen Display', icon: Flame },
   ],
   cashier: [
-    { href: '/cashier', label: 'Counter', icon: Banknote },
+    { href: '/cashier', label: 'Payments', icon: Banknote },
+    { href: '/cashier/orders', label: 'Orders', icon: ClipboardList },
   ],
   manager: [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
@@ -84,10 +87,23 @@ const navByRole: Record<string, { href: string; label: string; icon: typeof Layo
   ],
 };
 
+function unseenFor(role: UserRole, href: string, counts: Record<UnseenBucket, number>) {
+  if (role === 'cashier' && href === '/cashier') return counts.payments;
+  if (role === 'cashier' && href === '/cashier/orders') return counts.delivery;
+  if (role === 'waiter' && href === '/staff/pending') return counts.waiterPending;
+  if (role === 'waiter' && href === '/staff') return counts.waiterReady;
+  if (role === 'kitchen' && href === '/kitchen') return counts.kitchen;
+  if ((role === 'admin' || role === 'manager' || role === 'superadmin') && href === '/admin/orders') return counts.orders;
+  if ((role === 'admin' || role === 'manager') && href === '/cashier') return counts.payments;
+  if (role === 'customer' && href === '/dashboard/orders') return counts.customer;
+  return 0;
+}
+
 export function DashboardSidebar({ role }: { role: UserRole }) {
   const pathname = usePathname();
   const { logout, user } = useAuth();
   const { sidebarOpen, setSidebarOpen } = useUIStore();
+  const unseen = useUnseenCounts();
   const links = navByRole[role] ?? navByRole.customer;
 
   return (
@@ -123,6 +139,7 @@ export function DashboardSidebar({ role }: { role: UserRole }) {
           {links.map((link) => {
             const Icon = link.icon;
             const active = pathname === link.href || (link.href !== '/admin' && link.href !== '/dashboard' && link.href !== '/staff' && link.href !== '/kitchen' && link.href !== '/cashier' && pathname.startsWith(link.href));
+            const count = unseenFor(role, link.href, unseen);
             return (
               <Link
                 key={link.href}
@@ -136,7 +153,12 @@ export function DashboardSidebar({ role }: { role: UserRole }) {
                 )}
               >
                 <Icon className="h-4 w-4" />
-                {link.label}
+                <span className="flex-1">{link.label}</span>
+                {count > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">
+                    {count > 99 ? '99+' : count}
+                  </span>
+                )}
               </Link>
             );
           })}

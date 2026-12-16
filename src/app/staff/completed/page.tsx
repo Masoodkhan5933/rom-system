@@ -5,7 +5,6 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { formatPrice } from '@/lib/config';
-import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import type { Order } from '@/types';
 
 export default function StaffCompletedPage() {
@@ -19,7 +18,7 @@ export default function StaffCompletedPage() {
 
   return (
     <DashboardLayout role="waiter">
-      <PageHeader title="Completed Orders" description="Recently completed orders" />
+      <PageHeader title="Served orders" description="Food that has been given to the customer. Payment is still handled by the cashier." />
       <div className="space-y-3">
         {orders.map((order) => (
           <div key={order.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-card/60 p-4">
@@ -28,7 +27,6 @@ export default function StaffCompletedPage() {
               <p className="text-sm text-muted-foreground">{new Date(order.createdAt).toLocaleString()}</p>
             </div>
             <div className="flex items-center gap-3 text-right">
-              <PrintReceiptButton order={order} />
               <div>
                 <Badge>{order.status}</Badge>
                 <p className="mt-1 font-bold">{formatPrice(order.total)}</p>

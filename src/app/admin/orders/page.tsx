@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
-import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import { formatPrice } from '@/lib/config';
 import type { Order, Restaurant } from '@/types';
 import { useAuth } from '@/contexts/auth-context';
@@ -84,7 +83,7 @@ export default function AdminOrdersPage() {
                 <td className="p-4"><Badge>{order.status}</Badge></td>
                 <td className="p-4 capitalize">{order.paymentMethod} · {order.paymentStatus}</td>
                 <td className="p-4 text-right font-medium">{formatPrice(order.total)}</td>
-                <td className="p-4 text-right"><PrintReceiptButton order={order} /></td>
+                <td className="p-4" />
               </tr>
             ))}
           </tbody>

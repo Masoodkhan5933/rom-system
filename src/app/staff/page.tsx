@@ -11,7 +11,7 @@ import { formatPrice } from '@/lib/config';
 import { cn } from '@/lib/utils';
 import type { Order, OrderStatus } from '@/types';
 import { Clock, ChefHat } from 'lucide-react';
-import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
+import { OrderPriceBreakdown } from '@/features/orders/OrderPriceBreakdown';
 
 function waiterActions(order: Order): OrderStatus[] {
   if (order.status === 'pending' && order.type !== 'delivery') return ['confirmed', 'cancelled'];
@@ -60,7 +60,7 @@ export default function StaffDashboard() {
     <DashboardLayout role="waiter">
       <PageHeader
         title="Active Orders"
-        description="Accept dine-in and takeaway orders, then mark ready meals as delivered. Cash is confirmed by the cashier at the counter."
+        description="Accept dine-in and takeaway orders, then mark a ready order as served. Served means the food reached the customer. The cashier still takes the card or cash."
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -84,21 +84,22 @@ export default function StaffDashboard() {
                   <span>{formatPrice(item.subtotal)}</span>
                 </div>
               ))}
-              <div className="flex justify-between border-t pt-2 font-bold">
-                <span>Total</span>
-                <span>{formatPrice(order.total)}</span>
-              </div>
+              <OrderPriceBreakdown
+                subtotal={order.subtotal}
+                tax={order.tax}
+                deliveryFee={order.deliveryFee}
+                discount={order.discount}
+                total={order.total}
+                couponCode={order.couponCode}
+              />
               <p className="text-xs capitalize text-muted-foreground">
                 Payment: {order.paymentMethod} · {order.paymentStatus}
-                {order.paymentStatus === 'pending' && (order.paymentMethod === 'cash' || order.paymentMethod === 'cod')
-                  ? ' — cashier collects this'
-                  : ''}
+                {order.paymentStatus === 'pending' ? ' — cashier collects this' : ''}
               </p>
-              <PrintReceiptButton order={order} />
               <div className="flex flex-wrap gap-2 pt-2">
                 {waiterActions(order).map((status) => (
                   <Button key={status} size="sm" variant={status === 'cancelled' ? 'destructive' : 'default'} onClick={() => updateStatus(order.id, status)} className={status !== 'cancelled' ? 'bg-gradient-to-r from-violet-600 to-indigo-600' : ''}>
-                    {status}
+                    {status === 'completed' ? 'Mark served' : status === 'confirmed' ? 'Accept' : status}
                   </Button>
                 ))}
               </div>

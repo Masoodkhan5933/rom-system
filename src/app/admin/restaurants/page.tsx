@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/auth-context';
 import { toast } from 'sonner';
 import type { ProfileUser, Restaurant } from '@/types';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 
 const emptyForm = {
   name: '',
@@ -37,6 +37,8 @@ export default function AdminRestaurantsPage() {
     password: 'Demo1234!',
   });
   const [error, setError] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
 
   const load = () => {
     fetch('/api/restaurants')
@@ -92,6 +94,27 @@ export default function AdminRestaurantsPage() {
     toast.success('Restaurant admin created. They can sign in with that email.');
     setAdminFor(null);
     setAdminForm({ firstName: '', lastName: '', email: '', password: 'Demo1234!' });
+    load();
+  };
+
+  const saveName = async (id: string) => {
+    const name = editName.trim();
+    if (name.length < 2) {
+      toast.error('Restaurant name is required');
+      return;
+    }
+    const res = await fetch('/api/restaurants', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      toast.error(data.error ?? 'Could not rename the restaurant');
+      return;
+    }
+    toast.success('Restaurant name updated');
+    setEditingId(null);
     load();
   };
 
@@ -158,7 +181,28 @@ export default function AdminRestaurantsPage() {
             <div key={restaurant.id} className="rounded-2xl border border-white/10 bg-card/60 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-bold">{restaurant.name}</h2>
+                  {editingId === restaurant.id ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="max-w-xs" />
+                      <Button size="sm" onClick={() => saveName(restaurant.id)}>Save</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-xl font-bold">{restaurant.name}</h2>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Rename ${restaurant.name}`}
+                        onClick={() => {
+                          setEditingId(restaurant.id);
+                          setEditName(restaurant.name);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
                   <p className="text-sm text-muted-foreground">
                     {[restaurant.cuisine, restaurant.city, restaurant.address].filter(Boolean).join(' · ')}
                   </p>

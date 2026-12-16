@@ -437,10 +437,10 @@ export async function updateOrderStatus(
     }
     const allowed = waiterMoves[current.status] ?? [];
     if (!allowed.includes(status)) {
-      throw new Error('You can accept a new dine-in or takeaway order, or mark a ready order completed');
+      throw new Error('You can accept a new dine-in or takeaway order, or mark a ready order as served');
     }
   } else if (actorRole === 'cashier') {
-    throw new Error('Cashiers confirm payment only. The waiter marks the order delivered.');
+    throw new Error('Cashiers take the payment. The waiter marks the order served.');
   }
 
   if (status === 'preparing' && current.status !== 'preparing') {
@@ -499,7 +499,7 @@ export async function markOrderPaid(
   actor: { id: string; role: UserRole; restaurantId?: string },
 ): Promise<Order> {
   if (!CASHIER_ROLES.includes(actor.role)) {
-    throw new Error('Only the cashier can mark a cash payment as paid');
+    throw new Error('Only the cashier can mark a payment as paid');
   }
 
   const current = await getOrderById(id);
@@ -512,11 +512,8 @@ export async function markOrderPaid(
   ) {
     throw new Error('This order belongs to another restaurant');
   }
-  if (current.paymentMethod === 'card') {
-    throw new Error('Card payments are confirmed automatically when the card payment succeeds');
-  }
-  if (current.paymentMethod !== 'cash' && current.paymentMethod !== 'cod') {
-    throw new Error('Only cash and cash-on-delivery can be confirmed at the counter');
+  if (current.paymentMethod !== 'cash' && current.paymentMethod !== 'cod' && current.paymentMethod !== 'card') {
+    throw new Error('This payment cannot be confirmed at the counter');
   }
   if (current.paymentStatus === 'paid') return current;
 
@@ -530,7 +527,7 @@ export async function markOrderPaid(
   await supabase.from('order_status_events').insert({
     order_id: id,
     status: current.status,
-    note: 'Cash payment received at the counter',
+    note: 'Payment received by the cashier',
     created_by: actor.id,
   });
 

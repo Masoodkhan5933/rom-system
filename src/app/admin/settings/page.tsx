@@ -169,15 +169,14 @@ export default function AdminSettingsPage() {
                 )}
               </div>
             ))}
-            {!canLanding && (
-              <div>
-                <Label>Restaurant Name</Label>
-                <Input className="mt-1" value={settings.name} disabled />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Only Superadmin can change branding / landing copy.
-                </p>
-              </div>
-            )}
+            <div>
+              <Label>Restaurant name</Label>
+              <Input
+                className="mt-1"
+                value={settings.name}
+                onChange={(e) => setSettings({ ...settings, name: e.target.value })}
+              />
+            </div>
             <div>
               <Label>Tax Rate (e.g. 0.05)</Label>
               <Input

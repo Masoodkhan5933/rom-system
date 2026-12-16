@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { formatPrice } from '@/lib/config';
-import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
+import { OrderPriceBreakdown } from '@/features/orders/OrderPriceBreakdown';
 import { useCartStore } from '@/stores/cart-store';
 import { toast } from 'sonner';
 
@@ -72,7 +72,6 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
             <Badge className={statusColors[order.status] ?? ''}>
               {order.status.replace(/-/g, ' ')}
             </Badge>
-            <PrintReceiptButton order={order} />
           </div>
         </div>
 
@@ -96,9 +95,9 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
                   {' · '}
                   <span className="capitalize">{order.paymentStatus}</span>
                 </p>
-                {order.paymentStatus === 'pending' && (order.paymentMethod === 'cash' || order.paymentMethod === 'cod') && (
+                {order.paymentStatus === 'pending' && (
                   <p className="mt-1 text-amber-700 dark:text-amber-300">
-                    Pay at the counter. The cashier confirms it here once the cash is received.
+                    Pay the cashier by card or cash. The order can be served before the payment is taken.
                   </p>
                 )}
                 {order.paymentStatus === 'paid' && (
@@ -113,10 +112,14 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
                 </div>
               ))}
               <Separator />
-              <div className="flex justify-between font-bold">
-                <span>Total</span>
-                <span>{formatPrice(order.total)}</span>
-              </div>
+              <OrderPriceBreakdown
+                subtotal={order.subtotal}
+                tax={order.tax}
+                deliveryFee={order.deliveryFee}
+                discount={order.discount}
+                total={order.total}
+                couponCode={order.couponCode}
+              />
               {order.status === 'completed' && (
                 <Button onClick={handleReorder} variant="outline" className="w-full">
                   Reorder

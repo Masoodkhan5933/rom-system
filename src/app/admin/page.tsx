@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, PieChart, Pie, Cell,
 } from 'recharts';
-import { DollarSign, ShoppingCart, Users, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Banknote, ShoppingCart, Users, AlertTriangle, TrendingUp } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StockAlertsBanner } from '@/components/shared/StockAlertsBanner';
@@ -55,7 +55,7 @@ export default function AdminDashboard() {
       {!isSuperadmin && <StockAlertsBanner />}
 
       <div className={`grid gap-6 sm:grid-cols-2 ${isSuperadmin ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
-        <StatCard title="Revenue" value={formatPrice(analytics.revenue)} change="+12.5% vs last week" changeType="positive" icon={DollarSign} />
+        <StatCard title="Revenue" value={formatPrice(analytics.revenue)} change="+12.5% vs last week" changeType="positive" icon={Banknote} />
         <StatCard title="Orders" value={String(analytics.orders)} change="+8.3%" changeType="positive" icon={ShoppingCart} />
         <StatCard title="Customers" value={String(analytics.customers)} icon={Users} />
         {!isSuperadmin && (

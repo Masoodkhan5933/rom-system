@@ -6,8 +6,6 @@ import { Button } from '@/components/ui/button';
 import { printOrderReceipt } from '@/features/orders/print-receipt';
 import type { Order } from '@/types';
 
-const printable = new Set(['ready', 'completed', 'delivered']);
-
 export function PrintReceiptButton({
   order,
   size = 'sm',
@@ -17,7 +15,6 @@ export function PrintReceiptButton({
   size?: 'sm' | 'default';
   className?: string;
 }) {
-  if (!printable.has(order.status)) return null;
 
   return (
     <Button

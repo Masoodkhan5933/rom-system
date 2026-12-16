@@ -157,6 +157,7 @@ export interface Order {
   orderNumber: string;
   userId?: string;
   restaurantId?: string;
+  restaurantName?: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;

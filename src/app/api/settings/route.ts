@@ -56,7 +56,6 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
       const landingKeys = [
-        'name',
         'tagline',
         'heroEyebrow',
         'heroTitle',

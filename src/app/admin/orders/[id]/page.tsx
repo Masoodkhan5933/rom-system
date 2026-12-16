@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { PrintReceiptButton } from '@/features/orders/PrintReceiptButton';
 import { OrderTimeline } from '@/features/orders/OrderTimeline';
 import { formatPrice } from '@/lib/config';
 import type { Order, OrderItemAdjustment } from '@/types';
@@ -74,9 +73,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <DashboardLayout role="admin">
-      <PageHeader title={order.orderNumber} description={`${order.customerName} · ${order.customerPhone}`}>
-        <PrintReceiptButton order={order} />
-      </PageHeader>
+      <PageHeader title={order.orderNumber} description={`${order.customerName} · ${order.customerPhone}`} />
 
       <Link href="/admin/orders" className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="mr-1 h-4 w-4" /> All orders
